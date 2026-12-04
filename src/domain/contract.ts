@@ -87,6 +87,7 @@ export interface InvoiceResult {
   id: string;
   status: InvoiceOutcome;
   rejectionReason: string | null;
+  rejectionCause: RejectionCause | null;
   failureCode: string | null;
   supplierName: string | null;
   invoiceNumber: string | null;

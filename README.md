@@ -40,3 +40,6 @@ src/
   failures; retry with exponential back-off + jitter is deferred.
 - **Plain-text input only** (matches the supplied samples). No PDF/image OCR in this scope.
 - **Requires PostgreSQL 13+** (built-in `gen_random_uuid()`); tests use a recent Postgres image.
+- **Idempotency** keys on `(input_hash, model, prompt_version)` for *completed* outcomes
+  (accepted/rejected). The unique index is partial (`status <> 'failed'`), so technical
+  failures are recorded for observability but never block reprocessing the same input.

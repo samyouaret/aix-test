@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   date,
   index,
@@ -19,6 +20,10 @@ import {
  * key is (input_hash, model, prompt_version), not the input hash alone. The unique index on
  * these three columns is what makes concurrent duplicate submissions safe — correctness does
  * not rely on an application-level "check then insert".
+ *
+ * The unique index is PARTIAL (status <> 'failed'): only completed business outcomes
+ * (accepted/rejected) are reused. Technical failures are recorded for observability but do
+ * not block a later retry of the same input — the same document can be reprocessed.
  */
 export const invoiceStatusEnum = pgEnum('invoice_status', ['accepted', 'rejected', 'failed']);
 
@@ -35,6 +40,7 @@ export const invoices = pgTable(
     // Outcome
     status: invoiceStatusEnum('status').notNull(),
     rejectionReason: text('rejection_reason'),
+    rejectionCause: text('rejection_cause'),
     failureCode: text('failure_code'),
     failureMessage: text('failure_message'),
 
@@ -53,7 +59,9 @@ export const invoices = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex('invoices_processing_identity_uq').on(t.inputHash, t.model, t.promptVersion),
+    uniqueIndex('invoices_processing_identity_uq')
+      .on(t.inputHash, t.model, t.promptVersion)
+      .where(sql`${t.status} <> 'failed'`),
     index('invoices_input_hash_idx').on(t.inputHash),
     index('invoices_status_idx').on(t.status),
   ],
