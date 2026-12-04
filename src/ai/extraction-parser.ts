@@ -1,6 +1,6 @@
-import type { InvoiceExtraction } from '../domain/contract';
-import { ExtractionError } from '../domain/errors';
-import { invoiceExtractionSchema } from '../domain/schema';
+import type { InvoiceExtraction } from '../invoices/domain/contract';
+import { ExtractionError } from '../invoices/domain/errors';
+import { invoiceExtractionSchema } from '../invoices/domain/schema';
 
 /** Some JSON-mode models wrap output in a markdown fence; strip it before parsing. */
 function stripCodeFence(text: string): string {

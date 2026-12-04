@@ -4,7 +4,7 @@ import type {
   LineItem,
   NormalizedExtraction,
   RejectionCause,
-} from '../domain/contract';
+} from '../invoices/domain/contract';
 import type { GroundTruth, GroundTruthLineItem } from './dataset.loader';
 
 export const COMPARED_FIELDS = [

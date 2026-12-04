@@ -4,7 +4,7 @@ import {
   REJECTION_CAUSES,
   type InvoiceOutcome,
   type RejectionCause,
-} from '../../domain/contract';
+} from '../domain/contract';
 
 export class LineItemDto {
   @ApiProperty({ type: String, nullable: true })

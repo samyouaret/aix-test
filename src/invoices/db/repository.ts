@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { ExtractionResult } from '../../ai/extraction-pipeline';
-import type { BusinessDecision } from '../../domain/contract';
-import { PersistenceError } from '../../domain/errors';
+import type { BusinessDecision } from '../domain/contract';
+import { PersistenceError } from '../domain/errors';
 import { DatabaseService } from './database.service';
 import { invoiceLineItems, invoices, type InvoiceRow, type LineItemRow } from './schema';
 

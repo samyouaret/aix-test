@@ -120,8 +120,16 @@ npm run test:e2e  # HTTP through the real Nest app with a deterministic fake pro
 `npm run eval` runs the production pipeline over `samples_v0.1/` against `expected.json` and
 reports per-field accuracy (`supplier_name`, `invoice_number`, `invoice_date`, `currency`,
 `total`, `tax_amount`, `line_items` — all fields must match — and `status`), rejection-cause
-accuracy, token usage and estimated cost (override prices with `EVAL_INPUT_PRICE_PER_1M` /
-`EVAL_OUTPUT_PRICE_PER_1M`). The full report is written to `evaluation-report.json`.
+accuracy, token usage and **cost per document** as well as in total (override prices with
+`EVAL_INPUT_PRICE_PER_1M` / `EVAL_OUTPUT_PRICE_PER_1M`). The full report is written to
+`evaluation-report.json`.
+
+Or run it entirely in Docker with one command (no local install; builds what it needs and reads
+`.env` for the API key):
+
+```bash
+docker compose --profile tools run --rm --build --no-deps eval
+```
 
 ## CI
 
@@ -141,9 +149,11 @@ accuracy, token usage and estimated cost (override prices with `EVAL_INPUT_PRICE
 src/
   config/         app setup (validation + Swagger) and the DB migration runner
   common/errors/  exception filter
-  domain/         provider-agnostic contracts, normalization, business rules, errors
   ai/             provider abstraction (DeepSeek/OpenAI), prompts, parser, pipeline
-  invoices/       HTTP API (controller + DTOs), orchestration, Drizzle schema + repository
+  invoices/       HTTP API, orchestration, persistence
+    domain/       contracts, normalization helpers, business rules, errors
+    dto/          request/response DTOs (Swagger + validation)
+    db/           Drizzle schema + repository
   evaluation/     dataset loading, metrics, cost, runner, CLI
 drizzle/          SQL migrations
 test/             integration, e2e, helpers

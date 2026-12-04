@@ -6,7 +6,7 @@ import { AppModule } from '../../src/app.module';
 import { FakeProvider } from '../../src/ai/provider/fake.provider';
 import { AI_PROVIDER } from '../../src/ai/provider/provider';
 import { configureApp } from '../../src/config/app.setup';
-import { ProviderError } from '../../src/domain/errors';
+import { ProviderError } from '../../src/invoices/domain/errors';
 import { makeRawExtraction } from '../helpers/fixtures';
 import { startTestDatabase, type TestDatabase } from '../helpers/postgres';
 
@@ -118,6 +118,9 @@ describe('Invoices API (e2e)', () => {
       expect.arrayContaining(['/invoices', '/invoices/{id}']),
     );
     expect(res.body.components.schemas).toHaveProperty('InvoiceResultDto');
+    expect(res.body.components.schemas.CreateInvoiceDto.properties.text.example).toContain(
+      'Example Stationery Co.',
+    );
   });
 
   it('returns 400 for an invalid payload', async () => {

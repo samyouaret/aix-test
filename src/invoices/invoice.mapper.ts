@@ -1,4 +1,4 @@
-import type { InvoiceOutcome, InvoiceResult, LineItem, RejectionCause } from '../domain/contract';
+import type { InvoiceOutcome, InvoiceResult, LineItem, RejectionCause } from './domain/contract';
 import type { StoredInvoice } from './db/repository';
 
 /** Map a persisted invoice + line items to the API-facing result. */

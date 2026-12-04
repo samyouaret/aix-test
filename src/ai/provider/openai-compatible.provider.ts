@@ -1,5 +1,5 @@
 import OpenAI from 'openai';
-import { ProviderError } from '../../domain/errors';
+import { ProviderError } from '../../invoices/domain/errors';
 import {
   EXTRACTION_JSON_SCHEMA,
   EXTRACTION_SYSTEM_PROMPT,

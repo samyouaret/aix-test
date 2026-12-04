@@ -1,6 +1,6 @@
 import { normalizeExtraction } from '../ai/normalize';
-import { evaluateInvoice } from '../domain/business';
-import type { InvoiceExtraction } from '../domain/contract';
+import { evaluateInvoice } from '../invoices/domain/business';
+import type { InvoiceExtraction } from '../invoices/domain/contract';
 import type { GroundTruth } from './dataset.loader';
 import {
   compareInvoice,

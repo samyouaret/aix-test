@@ -16,7 +16,7 @@ describe('InvoiceRepository (integration)', () => {
   const identity = (hash: string) => ({
     inputHash: hash,
     model: 'fake-model',
-    promptVersion: 'extraction-v1',
+    promptVersion: 'extraction-v2',
   });
 
   beforeAll(async () => {

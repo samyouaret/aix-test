@@ -1,6 +1,6 @@
 import type { ExtractionResult } from '../../src/ai/extraction-pipeline';
 import { normalizeExtraction } from '../../src/ai/normalize';
-import type { BusinessDecision, InvoiceExtraction } from '../../src/domain/contract';
+import type { BusinessDecision, InvoiceExtraction } from '../../src/invoices/domain/contract';
 
 /** A valid extraction modeled on invoice_01 (sums correctly). */
 export function makeRawExtraction(overrides: Partial<InvoiceExtraction> = {}): InvoiceExtraction {
@@ -26,7 +26,7 @@ export function makeExtractionResult(overrides: Partial<InvoiceExtraction> = {})
     raw,
     normalized: normalizeExtraction(raw),
     model: 'fake-model',
-    promptVersion: 'extraction-v1',
+    promptVersion: 'extraction-v2',
     attempts: 1,
     usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
   };

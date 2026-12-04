@@ -12,7 +12,7 @@ import {
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import type { InvoiceResult } from '../domain/contract';
+import type { InvoiceResult } from './domain/contract';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import {
   ErrorResponseDto,

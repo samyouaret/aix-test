@@ -1,4 +1,4 @@
-import { ProviderError } from '../domain/errors';
+import { ProviderError } from '../invoices/domain/errors';
 import { ExtractionPipeline } from './extraction-pipeline';
 import { FakeProvider } from './provider/fake.provider';
 import type { ExtractionRequest } from './provider/provider';
@@ -75,7 +75,7 @@ describe('ExtractionPipeline', () => {
     const provider = new FakeProvider(() => validJson);
     const result = await new ExtractionPipeline(provider).run('doc');
     expect(result.raw.supplier_name).toBe('Example Stationery Co.');
-    expect(result.promptVersion).toBe('extraction-v1');
+    expect(result.promptVersion).toBe('extraction-v2');
     expect(result.normalized.total).toBe('1842.3');
   });
 });

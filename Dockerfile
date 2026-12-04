@@ -22,3 +22,9 @@ RUN chmod +x docker-entrypoint.sh
 
 EXPOSE 3000
 ENTRYPOINT ["./docker-entrypoint.sh"]
+
+# ---- evaluation ----
+# One-shot image for the evaluation: production deps + compiled CLI + the sample dataset.
+FROM runtime AS eval
+COPY samples_v0.1 ./samples_v0.1
+ENTRYPOINT ["node", "dist/evaluation/cli.js"]

@@ -1,4 +1,4 @@
-import { ExtractionError } from '../domain/errors';
+import { ExtractionError } from '../invoices/domain/errors';
 import { parseExtractionOutput } from './extraction-parser';
 import { makeRawExtraction } from '../../test/helpers/fixtures';
 

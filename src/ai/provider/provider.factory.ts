@@ -1,5 +1,5 @@
 import { ConfigService } from '@nestjs/config';
-import { ProviderError } from '../../domain/errors';
+import { ProviderError } from '../../invoices/domain/errors';
 import { DeepSeekProvider } from './deepseek.provider';
 import { OpenAiProvider } from './openai.provider';
 import type { AiProvider } from './provider';

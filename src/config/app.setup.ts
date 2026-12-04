@@ -1,6 +1,6 @@
 import { type INestApplication, ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { RequestError } from '../domain/errors';
+import { RequestError } from '../invoices/domain/errors';
 
 /**
  * Global validation. Input DTOs use class-validator; unknown properties are rejected so the

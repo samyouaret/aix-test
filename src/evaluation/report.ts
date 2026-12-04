@@ -23,10 +23,12 @@ export function formatReport(report: EvaluationReport): string {
     const detail = sample.error
       ? ` ${sample.error.message}`
       : ` attempts=${sample.attempts}`;
+    const cost =
+      sample.costUsd == null ? 'cost=unknown' : `cost=$${sample.costUsd.toFixed(6)}`;
     lines.push(
       `  ${sample.file.padEnd(18)} expected=${sample.expectedStatus.padEnd(8)} got=${String(
         sample.status,
-      ).padEnd(8)} ${verdict}${detail}`,
+      ).padEnd(8)} ${verdict}${detail} tokens=${sample.usage.totalTokens} ${cost}`,
     );
   }
   lines.push('');

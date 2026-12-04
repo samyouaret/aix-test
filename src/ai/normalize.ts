@@ -1,7 +1,7 @@
-import type { InvoiceExtraction, LineItem, NormalizedExtraction } from '../domain/contract';
-import { toIsoCurrency } from '../domain/currency';
-import { parseDate } from '../domain/dates';
-import { parseDecimal } from '../domain/numbers';
+import type { InvoiceExtraction, LineItem, NormalizedExtraction } from '../invoices/domain/contract';
+import { toIsoCurrency } from '../invoices/domain/currency';
+import { parseDate } from '../invoices/domain/dates';
+import { parseDecimal } from '../invoices/domain/numbers';
 
 function cleanText(value: string | null): string | null {
   if (value == null) return null;

@@ -1,9 +1,9 @@
 import { ExtractionPipeline, type ExtractionFailureDetails } from '../ai/extraction-pipeline';
 import { PROMPT_VERSION } from '../ai/prompts/extraction';
 import type { AiProvider, TokenUsage } from '../ai/provider/provider';
-import { evaluateInvoice } from '../domain/business';
-import type { InvoiceOutcome } from '../domain/contract';
-import { AppError } from '../domain/errors';
+import { evaluateInvoice } from '../invoices/domain/business';
+import type { InvoiceOutcome } from '../invoices/domain/contract';
+import { AppError } from '../invoices/domain/errors';
 import { type DatasetSample, type GroundTruth, DEFAULT_DATASET_DIR } from './dataset.loader';
 import {
   compareInvoice,

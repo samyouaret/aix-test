@@ -1,5 +1,5 @@
-import type { InvoiceExtraction, NormalizedExtraction } from '../domain/contract';
-import { ExtractionError } from '../domain/errors';
+import type { InvoiceExtraction, NormalizedExtraction } from '../invoices/domain/contract';
+import { ExtractionError } from '../invoices/domain/errors';
 import { parseExtractionOutput } from './extraction-parser';
 import { normalizeExtraction } from './normalize';
 import { PROMPT_VERSION } from './prompts/extraction';

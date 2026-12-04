@@ -1,6 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import OpenAI from 'openai';
-import { ProviderError } from '../../domain/errors';
+import { ProviderError } from '../../invoices/domain/errors';
 import { OpenAiCompatibleProvider } from './openai-compatible.provider';
 
 const DEFAULT_MODEL = 'gpt-4o-mini';
