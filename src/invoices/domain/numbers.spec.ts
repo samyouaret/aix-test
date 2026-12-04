@@ -1,4 +1,3 @@
-import { ExtractionError } from './errors';
 import { parseDecimal } from './numbers';
 
 describe('parseDecimal', () => {
@@ -15,6 +14,12 @@ describe('parseDecimal', () => {
     ['1,234,567', '1234567'],
     ['SAR 1,260.00', '1260'],
     ['1.500', '1500'],
+    ['(50.00)', '-50'],
+    ['(14 500,00 DA)', '-14500'],
+    ['−$50.00', '-50'],
+    ['1.234.567,89', '1234567.89'],
+    ['.50', '0.5'],
+    ['9,999,999,999,999,999.99', '9999999999999999.99'],
   ])('parses %s as %s', (input, expected) => {
     expect(parseDecimal(input)).toBe(expected);
   });
@@ -24,21 +29,34 @@ describe('parseDecimal', () => {
     expect(parseDecimal(`14${nbsp}500,00`)).toBe('14500');
   });
 
-  it.each([['N/A'], [''], ['   '], ['no digits here']])('returns null for %s', (input) => {
-    expect(parseDecimal(input)).toBeNull();
-  });
-
   it('returns null for null/undefined', () => {
     expect(parseDecimal(null)).toBeNull();
     expect(parseDecimal(undefined)).toBeNull();
   });
 
-  it('throws an ExtractionError when digits are present but unparseable', () => {
-    expect(() => parseDecimal('--5')).toThrow(ExtractionError);
-    try {
-      parseDecimal('--5');
-    } catch (error) {
-      expect((error as ExtractionError).code).toBe('number_unparseable');
-    }
+  it.each(['N/A', '', '   ', '12abc34', '--5', '1e3', '1.2.3', '1,2,3.45', '1 2.00', '12 34,00'])(
+    'rejects a present but malformed value %j',
+    (input) => {
+      expect(() => parseDecimal(input)).toThrow(
+        expect.objectContaining({ code: 'number_unparseable' }),
+      );
+    },
+  );
+
+  it.each(['0.125', '0.0049', '10000000000000000.00'])(
+    'rejects a monetary value that cannot be stored exactly (%s)',
+    (input) => {
+      expect(() => parseDecimal(input)).toThrow(
+        expect.objectContaining({ code: 'number_out_of_range' }),
+      );
+    },
+  );
+
+  it('allows up to four decimals for quantity and unit price', () => {
+    expect(parseDecimal('0.125', 4)).toBe('0.125');
+    expect(parseDecimal('0.0049', 4)).toBe('0.0049');
+    expect(() => parseDecimal('0.00001', 4)).toThrow(
+      expect.objectContaining({ code: 'number_out_of_range' }),
+    );
   });
 });

@@ -17,8 +17,9 @@ export class AppError extends Error {
     readonly category: ErrorCategory,
     readonly code: string,
     readonly httpStatus: number,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = new.target.name;
     Object.setPrototypeOf(this, new.target.prototype);
   }
@@ -47,7 +48,12 @@ export class ExtractionError extends AppError {
 }
 
 export class PersistenceError extends AppError {
-  constructor(message: string, code = 'persistence_error', httpStatus = 500) {
-    super(message, 'persistence', code, httpStatus);
+  constructor(
+    message: string,
+    code = 'persistence_error',
+    httpStatus = 500,
+    options?: ErrorOptions,
+  ) {
+    super(message, 'persistence', code, httpStatus, options);
   }
 }

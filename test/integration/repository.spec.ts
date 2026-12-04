@@ -43,7 +43,6 @@ describe('InvoiceRepository (integration)', () => {
       ACCEPTED_DECISION,
       'raw',
     );
-    expect(stored.created).toBe(true);
     expect(stored.invoice.status).toBe('accepted');
     expect(stored.invoice.total).toBe('1842.30');
     expect(stored.lineItems.map((l) => l.description)).toEqual([
@@ -54,46 +53,36 @@ describe('InvoiceRepository (integration)', () => {
     expect(stored.lineItems.map((l) => l.position)).toEqual([0, 1, 2]);
   });
 
-  it('is idempotent for the same processing identity', async () => {
-    const first = await repo.insertCompleted(
-      identity('h1'),
-      makeExtractionResult(),
-      ACCEPTED_DECISION,
-      'raw',
-    );
-    const second = await repo.insertCompleted(
-      identity('h1'),
-      makeExtractionResult(),
-      ACCEPTED_DECISION,
-      'raw',
-    );
-    expect(first.created).toBe(true);
-    expect(second.created).toBe(false);
-    expect(second.invoice.id).toBe(first.invoice.id);
-  });
-
-  it('handles concurrent duplicate submissions via the unique index', async () => {
-    const [a, b] = await Promise.all([
-      repo.insertCompleted(identity('h1'), makeExtractionResult(), ACCEPTED_DECISION, 'raw'),
-      repo.insertCompleted(identity('h1'), makeExtractionResult(), ACCEPTED_DECISION, 'raw'),
-    ]);
-    expect(a.invoice.id).toBe(b.invoice.id);
-    expect([a.created, b.created].filter(Boolean)).toHaveLength(1);
-    const count = await pool.query<{ n: number }>('SELECT count(*)::int AS n FROM invoices');
-    expect(count.rows[0].n).toBe(1);
+  it('finds the completed result and enforces a unique processing identity', async () => {
+    const key = identity('h1');
+    const extraction = makeExtractionResult();
+    const stored = await repo.insertCompleted(key, extraction, ACCEPTED_DECISION, 'raw');
+    expect((await repo.findCompleted(key))?.invoice.id).toBe(stored.invoice.id);
+    await expect(
+      repo.insertCompleted(key, extraction, ACCEPTED_DECISION, 'raw'),
+    ).rejects.toMatchObject({
+      code: 'persistence_error',
+    });
   });
 
   it('records technical failures without blocking a later completed result', async () => {
-    await repo.insertFailure(identity('h1'), { code: 'provider_unavailable', message: 'down' }, 'raw');
-    await repo.insertFailure(identity('h1'), { code: 'provider_unavailable', message: 'again' }, 'raw');
+    await repo.insertFailure(
+      identity('h1'),
+      { code: 'provider_unavailable', message: 'down' },
+      'raw',
+    );
+    await repo.insertFailure(
+      identity('h1'),
+      { code: 'provider_unavailable', message: 'again' },
+      'raw',
+    );
     const stored = await repo.insertCompleted(
       identity('h1'),
       makeExtractionResult(),
       ACCEPTED_DECISION,
       'raw',
     );
-    expect(stored.created).toBe(true);
-    expect((await repo.findCompleted(identity('h1')))?.invoice.status).toBe('accepted');
+    expect((await repo.findCompleted(identity('h1')))?.invoice.id).toBe(stored.invoice.id);
     const counts = await pool.query<{ status: string; n: number }>(
       'SELECT status, count(*)::int AS n FROM invoices GROUP BY status ORDER BY status',
     );
@@ -104,7 +93,11 @@ describe('InvoiceRepository (integration)', () => {
   });
 
   it('never reuses a failed row as a completed result', async () => {
-    await repo.insertFailure(identity('h1'), { code: 'provider_unavailable', message: 'down' }, 'raw');
+    await repo.insertFailure(
+      identity('h1'),
+      { code: 'provider_unavailable', message: 'down' },
+      'raw',
+    );
     expect(await repo.findCompleted(identity('h1'))).toBeNull();
   });
 

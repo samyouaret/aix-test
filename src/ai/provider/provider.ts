@@ -23,6 +23,7 @@ export interface ExtractionResponse {
    * `invoiceExtractionSchema` before use.
    */
   rawText: string;
+  issue?: 'incomplete_response' | 'model_refusal';
   usage: TokenUsage;
   model: string;
 }

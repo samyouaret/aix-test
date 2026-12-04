@@ -1,4 +1,8 @@
-import type { InvoiceExtraction, LineItem, NormalizedExtraction } from '../invoices/domain/contract';
+import type {
+  InvoiceExtraction,
+  LineItem,
+  NormalizedExtraction,
+} from '../invoices/domain/contract';
 import { toIsoCurrency } from '../invoices/domain/currency';
 import { parseDate } from '../invoices/domain/dates';
 import { parseDecimal } from '../invoices/domain/numbers';
@@ -12,8 +16,8 @@ function cleanText(value: string | null): string | null {
 function normalizeLineItem(item: InvoiceExtraction['line_items'][number]): LineItem {
   return {
     description: cleanText(item.description),
-    quantity: parseDecimal(item.quantity),
-    unitPrice: parseDecimal(item.unit_price),
+    quantity: parseDecimal(item.quantity, 4),
+    unitPrice: parseDecimal(item.unit_price, 4),
     amount: parseDecimal(item.amount),
   };
 }
@@ -21,7 +25,7 @@ function normalizeLineItem(item: InvoiceExtraction['line_items'][number]): LineI
 /**
  * Deterministic normalization of a validated raw extraction. No LLM involvement: currency
  * symbols → ISO codes, written dates → ISO dates (or null if invalid), locale numbers →
- * canonical decimals. Throws ExtractionError only when a number is present but unparseable.
+ * canonical decimals. Throws ExtractionError when a present number is invalid or cannot be stored exactly.
  */
 export function normalizeExtraction(raw: InvoiceExtraction): NormalizedExtraction {
   return {

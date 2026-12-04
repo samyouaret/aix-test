@@ -1,77 +1,81 @@
 import Decimal from 'decimal.js';
+import { toIsoCurrency } from './currency';
 import { ExtractionError } from './errors';
 
-/**
- * Parse a human-written number ("1,068.00", "14 500,00", "0.08", "-50.00") into a canonical
- * plain decimal string ("1068", "14500", "0.08", "-50"). Deterministic, locale-aware.
- *
- * Rules (documented, and unit-tested in M6):
- * - Space-like characters (incl. NBSP / narrow NBSP) are always thousands separators.
- * - If both "." and "," appear, the right-most one is the decimal separator.
- * - If one separator repeats, it is a thousands separator.
- * - A single separator followed by exactly 3 digits is treated as a thousands separator
- *   ("1,500" -> 1500). Invoice money has at most 2 decimals, so this is safe here.
- * - Non-numeric input (no digits) -> null (the field was not a number).
- * - Digits present but unparseable -> ExtractionError (fail explicitly, don't discard).
- */
-/** Unicode whitespace variants used as thousands separators (NBSP, figure/thin/hair/narrow). */
-const SPACE_LIKE_CODES = [0x00a0, 0x2007, 0x2009, 0x200a, 0x202f, 0x3000];
+const LEADING_GROUP = /^[1-9]\d{0,2}$/;
+const GROUP = /^\d{3}$/;
 
-function sanitize(raw: string): string {
-  let text = raw;
-  for (const code of SPACE_LIKE_CODES) {
-    text = text.split(String.fromCharCode(code)).join(' ');
-  }
-  return text.replace(/[^\d.,\-+\s]/g, '').trim();
+function ungroup(integer: string): string | null {
+  const separator = integer.match(/[., ]/)?.[0];
+  if (!separator) return integer;
+  const [first, ...groups] = integer.split(separator);
+  if (!LEADING_GROUP.test(first) || !groups.every((group) => GROUP.test(group))) return null;
+  return first + groups.join('');
 }
 
-export function parseDecimal(input: string | null | undefined): string | null {
+function parseMagnitude(body: string): string | null {
+  const separators = body.match(/[.,]/g) ?? [];
+  const last = separators.at(-1);
+  const index = last == null ? -1 : body.lastIndexOf(last);
+  const integer = index < 0 ? body : body.slice(0, index);
+  const fraction = index < 0 ? '' : body.slice(index + 1);
+
+  // Keep the documented convention for ambiguous forms such as 1,500 and 1.500.
+  const usesGrouping =
+    separators.length > 1
+      ? separators.every((separator) => separator === last)
+      : LEADING_GROUP.test(integer) && GROUP.test(fraction);
+  if (usesGrouping || index < 0) return ungroup(body);
+  if (!/^\d+$/.test(fraction) || (last != null && integer.includes(last))) return null;
+  const digits = ungroup(integer);
+  return digits == null ? null : `${digits || '0'}.${fraction}`;
+}
+
+function unparseable(): ExtractionError {
+  return new ExtractionError('Unparseable invoice number or amount', 'number_unparseable');
+}
+
+/** Parse a single written decimal with optional currency, grouping, and an accounting sign. */
+export function parseDecimal(input: string | null | undefined, scale = 2): string | null {
   if (input == null) return null;
 
-  const sanitized = sanitize(input);
-  if (sanitized === '' || !/\d/.test(sanitized)) return null;
+  let text = input
+    .trim()
+    .replace(/[\u00a0\u2007\u2009\u200a\u202f\u3000]/g, ' ')
+    .replace(/−/g, '-');
+  const accounting = text.startsWith('(') && text.endsWith(')');
+  if (accounting) text = text.slice(1, -1).trim();
 
-  let body = sanitized.replace(/\s+/g, '');
-  let sign = '';
-  if (body.startsWith('-') || body.startsWith('+')) {
-    sign = body[0] === '-' ? '-' : '';
-    body = body.slice(1);
+  const firstDigit = text.search(/\d/);
+  if (firstDigit < 0) throw unparseable();
+
+  const start = firstDigit > 0 && /[.,]/.test(text[firstDigit - 1]) ? firstDigit - 1 : firstDigit;
+  let end = text.length;
+  while (!/\d/.test(text[end - 1])) end -= 1;
+
+  const before = text.slice(0, start).trim();
+  const sign = before.match(/^[+-]|[+-]$/)?.[0];
+  const prefix = sign ? before.replace(/^[+-]|[+-]$/, '').trim() : before;
+  const suffix = text.slice(end).trim();
+  const body = text.slice(start, end);
+  const magnitude = /^[\d., ]+$/.test(body) ? parseMagnitude(body) : null;
+  if (
+    (accounting && sign) ||
+    (prefix && suffix) ||
+    (prefix && !toIsoCurrency(prefix)) ||
+    (suffix && !toIsoCurrency(suffix)) ||
+    magnitude == null
+  ) {
+    throw unparseable();
   }
 
-  const lastDot = body.lastIndexOf('.');
-  const lastComma = body.lastIndexOf(',');
-  let decimalSep: '.' | ',' | null = null;
-  let thousandsSep: '.' | ',' | null = null;
-
-  if (lastDot >= 0 && lastComma >= 0) {
-    decimalSep = lastDot > lastComma ? '.' : ',';
-    thousandsSep = decimalSep === '.' ? ',' : '.';
-  } else if (lastDot >= 0 || lastComma >= 0) {
-    const sep: '.' | ',' = lastDot >= 0 ? '.' : ',';
-    const occurrences = body.split(sep).length - 1;
-    if (occurrences > 1) {
-      thousandsSep = sep;
-    } else if (body.slice(body.lastIndexOf(sep) + 1).length === 3) {
-      thousandsSep = sep;
-    } else {
-      decimalSep = sep;
-    }
+  const value = new Decimal(`${accounting || sign === '-' ? '-' : ''}${magnitude}`);
+  // Match the persisted NUMERIC(18, scale) columns before making a business decision.
+  if (value.decimalPlaces() > scale || value.abs().gte(`1e${18 - scale}`)) {
+    throw new ExtractionError(
+      'Invoice number or amount exceeds supported precision',
+      'number_out_of_range',
+    );
   }
-
-  let cleaned = body;
-  if (thousandsSep) cleaned = cleaned.split(thousandsSep).join('');
-  if (decimalSep) {
-    const parts = cleaned.split(decimalSep);
-    cleaned = `${parts[0]}.${parts.slice(1).join('')}`;
-  }
-
-  if (!/^\d+(\.\d+)?$/.test(cleaned)) {
-    throw new ExtractionError(`Unparseable number: "${input}"`, 'number_unparseable');
-  }
-
-  try {
-    return new Decimal(`${sign}${cleaned}`).toString();
-  } catch {
-    throw new ExtractionError(`Unparseable number: "${input}"`, 'number_unparseable');
-  }
+  return value.toFixed();
 }

@@ -18,6 +18,9 @@ import type {
  *
  * Money is never adjusted to make the arithmetic pass.
  */
+// Eighteen digits per stored amount and up to ten digits for the number of array elements.
+const InvoiceDecimal = Decimal.clone({ precision: 30 });
+
 const REASONS: Record<RejectionCause, string> = {
   missing_supplier_name: 'Required field missing: supplier name.',
   missing_invoice_number: 'Required field missing: invoice number.',
@@ -58,11 +61,11 @@ export function evaluateInvoice(
   }
   const lineSum = normalized.lineItems.reduce(
     (acc, item) => acc.plus(item.amount as string),
-    new Decimal(0),
+    new InvoiceDecimal(0),
   );
   // A missing tax amount is treated as zero for the check; the stated total is never altered.
-  const tax = new Decimal(normalized.taxAmount ?? '0');
-  const total = new Decimal(normalized.total);
+  const tax = new InvoiceDecimal(normalized.taxAmount ?? '0');
+  const total = new InvoiceDecimal(normalized.total);
   if (!lineSum.plus(tax).equals(total)) return reject('arithmetic_mismatch');
 
   return { status: 'accepted', cause: null, rejectionReason: null };

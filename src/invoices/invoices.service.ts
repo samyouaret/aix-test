@@ -36,7 +36,6 @@ export class InvoicesService {
       promptVersion: PROMPT_VERSION,
     };
 
-    // Idempotency: reuse a completed result for the same processing identity.
     const existing = await this.repository.findCompleted(identity);
     if (existing) {
       return { idempotent: true, invoice: toInvoiceResult(existing) };
@@ -46,9 +45,8 @@ export class InvoicesService {
       const extraction = await this.pipeline.run(text);
       const decision = evaluateInvoice(extraction.raw, extraction.normalized);
       const stored = await this.repository.insertCompleted(identity, extraction, decision, text);
-      return { idempotent: !stored.created, invoice: toInvoiceResult(stored) };
+      return { idempotent: false, invoice: toInvoiceResult(stored) };
     } catch (error) {
-      // Record provider/extraction failures for observability, then surface them.
       if (
         error instanceof AppError &&
         (error.category === 'provider' || error.category === 'extraction')

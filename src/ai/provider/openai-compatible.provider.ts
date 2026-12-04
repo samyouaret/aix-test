@@ -50,14 +50,21 @@ export class OpenAiCompatibleProvider implements AiProvider {
       throw mapOpenAiError(error);
     }
 
-    const rawText = completion.choices[0]?.message?.content ?? '';
+    const choice = completion.choices[0];
+    const rawText = choice?.message?.content ?? '';
+    let issue: ExtractionResponse['issue'];
+    if (choice?.message?.refusal || choice?.finish_reason === 'content_filter') {
+      issue = 'model_refusal';
+    } else if (choice && choice.finish_reason !== 'stop') {
+      issue = 'incomplete_response';
+    }
     const usage: TokenUsage = {
       promptTokens: completion.usage?.prompt_tokens ?? 0,
       completionTokens: completion.usage?.completion_tokens ?? 0,
       totalTokens: completion.usage?.total_tokens ?? 0,
     };
 
-    return { rawText, usage, model: completion.model ?? this.model };
+    return { rawText, usage, model: completion.model ?? this.model, issue };
   }
 
   private systemPrompt(): string {
@@ -81,8 +88,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
 }
 
 /**
- * Map an OpenAI SDK error to a classified ProviderError. Retry is not implemented yet, but the
- * `retryable` flag records whether the failure is transient for future handling.
+ * Classify errors surfaced after the SDK finishes its request and retry handling.
  */
 export function mapOpenAiError(error: unknown): ProviderError {
   if (error instanceof ProviderError) return error;

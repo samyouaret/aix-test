@@ -75,13 +75,17 @@ export function lineItemsEqual(actual: LineItem[], expected: GroundTruthLineItem
 
 /** Map the expected free-text reason to a stable cause code for comparison. */
 export function expectedRejectionCause(reason: string | null): RejectionCause | null {
-  if (!reason) return null;
-  if (reason.includes('add up')) return 'arithmetic_mismatch';
-  if (reason.includes('not a valid date')) return 'invalid_date';
-  if (reason.includes('supplier')) return 'missing_supplier_name';
-  if (reason.includes('invoice number')) return 'missing_invoice_number';
-  if (reason.includes('currency')) return 'missing_currency';
-  if (reason.includes('total')) return 'missing_total';
+  const text = reason?.trim().toLowerCase();
+  if (!text) return null;
+  if (text.includes('add up')) return 'arithmetic_mismatch';
+  if (text.includes('not a valid date')) return 'invalid_date';
+  if (text.includes('not a recognized iso 4217 code')) return 'invalid_currency';
+  if (!text.includes('missing')) return null;
+  if (text.includes('supplier')) return 'missing_supplier_name';
+  if (text.includes('invoice date')) return 'missing_invoice_date';
+  if (text.includes('invoice number')) return 'missing_invoice_number';
+  if (text.includes('currency')) return 'missing_currency';
+  if (text.includes('total')) return 'missing_total';
   return null;
 }
 
@@ -101,10 +105,12 @@ export function compareInvoice(
     status: actual.decision.status === expected.status,
   };
 
+  const expectedCause = expectedRejectionCause(expected.rejection_reason);
   const rejectionCauseCorrect =
-    expected.status === 'rejected'
-      ? actual.decision.cause === expectedRejectionCause(expected.rejection_reason)
-      : true;
+    expected.status !== 'rejected' ||
+    (actual.decision.status === 'rejected' &&
+      expectedCause != null &&
+      actual.decision.cause === expectedCause);
 
   return { fields, rejectionCauseCorrect };
 }

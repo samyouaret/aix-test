@@ -85,7 +85,7 @@ Calculate a SHA-256 hash of the original invoice input.
 
 Use it to:
 - Identify identical submissions.
-- Prevent duplicate processing.
+- Skip processing when a completed result already exists.
 - Associate repeated requests with an existing result.
 - Support traceability and debugging.
 
@@ -93,7 +93,7 @@ Store the hash in PostgreSQL and enforce the appropriate uniqueness constraint.
 
 Important: distinguish an input fingerprint from a processing identity. Include the model and prompt version when deciding whether an existing extraction can be reused. The same document may legitimately need reprocessing after a prompt or model change.
 
-Use database constraints and transactions to handle concurrent submissions safely. Do not rely on an application-level check alone.
+Use a database constraint to enforce one completed result per processing identity. Save a completed invoice and its line items in one transaction.
 
 ### 7. Testing strategy
 

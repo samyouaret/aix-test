@@ -17,7 +17,7 @@ POST /invoices { text }
   → parse + Zod structural validation  (empty/malformed/schema errors → classified)
   → deterministic normalization        (locale numbers, real dates, currency → ISO 4217)
   → deterministic business validation  (exact decimal sum, required fields, valid date)
-  → persist outcome (accepted | rejected | failed) + line items, in one transaction
+  → save a completed invoice and its line items atomically, or record a technical failure
   → return the result
 ```
 
@@ -98,20 +98,24 @@ Config: `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`, `DEEPSEEK_BASE_URL`; `OPENAI_API_K
 3. **Semantic** — measured offline by the evaluation runner against ground truth; never asked
    of the model itself.
 
-Invalid dates are returned as `null` (never "corrected"); numbers are compared numerically.
+Invalid dates are returned as `null`. Numbers are compared numerically. Monetary amounts must
+fit two decimal places, and quantities and unit prices must fit four. A malformed or
+out-of-range value produces a technical extraction failure. For an ambiguous form such as
+`1,500` or `1.500`, a single separator followed by a valid three-digit group marks thousands.
 
 ## Idempotency
 
 The SHA-256 of the input is a *fingerprint*; the *processing identity* is
 `(input_hash, model, prompt_version)` so a document can be reprocessed after a model/prompt
-change. A **partial unique index** (`status <> 'failed'`) makes concurrent duplicates safe at
-the database level and lets technical failures be recorded without blocking a later retry.
+change. Sequential replays reuse a completed result. A **partial unique index**
+(`status <> 'failed'`) enforces one completed row and allows retries after technical failures.
+Simultaneous submissions can each reach the provider before an outcome is stored.
 
 ## Testing
 
 ```bash
 npm test          # unit (domain helpers, business rules, parser, pipeline, metrics)
-npm run test:int  # integration: Testcontainers PostgreSQL (migrations, idempotency, concurrency)
+npm run test:int  # integration: Testcontainers PostgreSQL (migrations, persistence, idempotency)
 npm run test:e2e  # HTTP through the real Nest app with a deterministic fake provider
 ```
 
@@ -165,9 +169,9 @@ under `test/`.
 
 ## Trade-offs / assumptions
 
-- **No retry / back-off yet.** Provider failures are classified (with a `retryable` flag) and
-  surfaced as technical failures; exponential back-off + jitter is deferred. One controlled
-  *correction* attempt is still made for malformed output.
+- **Provider retries** use the OpenAI SDK defaults. The pipeline makes one correction attempt
+  for correctable output errors and records refusals and incomplete responses as technical
+  failures.
 - **Plain-text input only** (matches the supplied samples). No PDF/image OCR in scope.
 - **DeepSeek uses JSON mode**, not native JSON-schema outputs; the schema travels in the prompt
   and is enforced by Zod (+ the correction attempt).

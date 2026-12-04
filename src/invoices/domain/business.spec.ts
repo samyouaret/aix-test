@@ -38,6 +38,25 @@ describe('evaluateInvoice', () => {
     expect(decision.status).toBe('accepted');
   });
 
+  it('keeps cents exact when large intermediate sums cancel', () => {
+    const line = (amount: string) => ({
+      description: 'Item',
+      quantity: '1',
+      unit_price: null,
+      amount,
+    });
+    const decision = decide({
+      total: '0.01',
+      tax_amount: '0',
+      line_items: [
+        ...Array.from({ length: 101 }, () => line('9999999999999999.99')),
+        ...Array.from({ length: 101 }, () => line('-9999999999999999.99')),
+        line('0.01'),
+      ],
+    });
+    expect(decision.status).toBe('accepted');
+  });
+
   it('rejects when line items plus tax do not equal the total', () => {
     expect(decide({ total: '9999.00' })).toMatchObject({
       status: 'rejected',

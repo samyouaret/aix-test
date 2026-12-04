@@ -1,5 +1,5 @@
 import type { InvoiceExtraction, NormalizedExtraction } from '../invoices/domain/contract';
-import { ExtractionError } from '../invoices/domain/errors';
+import { AppError, ExtractionError } from '../invoices/domain/errors';
 import { parseExtractionOutput } from './extraction-parser';
 import { normalizeExtraction } from './normalize';
 import { PROMPT_VERSION } from './prompts/extraction';
@@ -27,7 +27,7 @@ export interface ExtractionResult {
   usage: TokenUsage;
 }
 
-/** Usage/attempts attached to a thrown ExtractionError, so failures still report cost. */
+/** Usage and attempts attached to a classified failure for evaluation. */
 export interface ExtractionFailureDetails {
   attempts: number;
   usage: TokenUsage;
@@ -42,7 +42,7 @@ function addUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
 }
 
 function attachFailure(error: unknown, details: ExtractionFailureDetails): void {
-  if (error instanceof ExtractionError) {
+  if (error instanceof AppError) {
     Object.assign(error, details);
   }
 }
@@ -50,8 +50,8 @@ function attachFailure(error: unknown, details: ExtractionFailureDetails): void 
 /**
  * Extraction orchestration for a single document: call the provider, parse + structurally
  * validate, then normalize. On a correctable output failure it makes at most ONE correction
- * attempt (re-prompting with the previous output and the problem). Provider transport errors
- * are NOT retried (deferred trade-off) — they propagate as ProviderError.
+ * attempt (re-prompting with the previous output and the problem). The provider SDK
+ * owns transport retries.
  */
 export class ExtractionPipeline {
   constructor(private readonly provider: AiProvider) {}
@@ -61,18 +61,22 @@ export class ExtractionPipeline {
     try {
       return this.build(first, 1, first.usage);
     } catch (error) {
-      if (!this.isCorrectable(error)) throw error;
+      if (!(error instanceof ExtractionError) || !CORRECTABLE_CODES.has(error.code)) {
+        attachFailure(error, { attempts: 1, usage: first.usage });
+        throw error;
+      }
 
       const correction: ExtractionRequest = {
         input,
-        correction: { previousOutput: first.rawText, issue: (error as ExtractionError).message },
+        correction: { previousOutput: first.rawText, issue: error.message },
       };
-      const second = await this.provider.extract(correction);
-      const totalUsage = addUsage(first.usage, second.usage);
+      let usage = first.usage;
       try {
-        return this.build(second, 2, totalUsage);
+        const second = await this.provider.extract(correction);
+        usage = addUsage(usage, second.usage);
+        return this.build(second, 2, usage);
       } catch (secondError) {
-        attachFailure(secondError, { attempts: 2, usage: totalUsage });
+        attachFailure(secondError, { attempts: 2, usage });
         throw secondError;
       }
     }
@@ -83,6 +87,12 @@ export class ExtractionPipeline {
     attempts: number,
     usage: TokenUsage,
   ): ExtractionResult {
+    if (response.issue === 'model_refusal') {
+      throw new ExtractionError('Model refused to extract the invoice', response.issue);
+    }
+    if (response.issue === 'incomplete_response') {
+      throw new ExtractionError('Model returned an incomplete response', response.issue);
+    }
     const raw = parseExtractionOutput(response.rawText);
     const normalized = normalizeExtraction(raw);
     return {
@@ -93,9 +103,5 @@ export class ExtractionPipeline {
       attempts,
       usage,
     };
-  }
-
-  private isCorrectable(error: unknown): boolean {
-    return error instanceof ExtractionError && CORRECTABLE_CODES.has(error.code);
   }
 }

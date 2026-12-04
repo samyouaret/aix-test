@@ -17,9 +17,8 @@ import {
  * Processing identity.
  *
  * The same document may be re-processed after a model or prompt change, so the idempotency
- * key is (input_hash, model, prompt_version), not the input hash alone. The unique index on
- * these three columns is what makes concurrent duplicate submissions safe — correctness does
- * not rely on an application-level "check then insert".
+ * key is (input_hash, model, prompt_version). The unique index enforces one completed result
+ * per processing identity.
  *
  * The unique index is PARTIAL (status <> 'failed'): only completed business outcomes
  * (accepted/rejected) are reused. Technical failures are recorded for observability but do

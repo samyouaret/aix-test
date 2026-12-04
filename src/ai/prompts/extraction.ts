@@ -5,7 +5,7 @@
  * is told never to convert currencies, dates, or number formats, and never to guess. All
  * decoding happens deterministically afterwards.
  */
-export const PROMPT_VERSION = 'extraction-v2';
+export const PROMPT_VERSION = 'extraction-v3';
 
 export const EXTRACTION_SYSTEM_PROMPT = `You extract structured data from invoice text.
 
@@ -14,7 +14,8 @@ Rules:
 - invoice_date: the date as written (for example "03/11/2026" or "Oct 28, 2026"). Do not reformat it.
 - currency: the currency as written, as a code or symbol (for example "US$", "SR", "€", "DA", "SAR").
 - total, tax_amount, quantity, unit_price, amount: the number as written, keeping separators
-  (for example "1,068.00" or "14 500,00"). Do not convert or recalculate.
+  (for example "1,068.00" or "14 500,00"). Keep the sign, including accounting parentheses.
+  Do not convert, round, or recalculate.
 - Include every line item, including discounts (they appear as negative amounts).
 - Use null for any field that is absent from the document.
 - Never infer, invent, or correct a value. If it is not written, it is null.

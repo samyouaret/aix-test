@@ -1,12 +1,8 @@
-import {
-  EXTRACTION_SYSTEM_PROMPT,
-  PROMPT_VERSION,
-  buildUserPrompt,
-} from './extraction';
+import { EXTRACTION_SYSTEM_PROMPT, PROMPT_VERSION, buildUserPrompt } from './extraction';
 
 describe('extraction prompt', () => {
   it('is versioned', () => {
-    expect(PROMPT_VERSION).toBe('extraction-v2');
+    expect(PROMPT_VERSION).toBe('extraction-v3');
   });
 
   it('delimits the document with invoice tags', () => {

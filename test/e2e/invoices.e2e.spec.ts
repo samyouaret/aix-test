@@ -16,17 +16,32 @@ describe('Invoices API (e2e)', () => {
   let db: TestDatabase;
   let app: INestApplication;
   let pool: Pool;
+  let fake: FakeProvider;
 
   beforeAll(async () => {
     db = await startTestDatabase();
     process.env.DATABASE_URL = db.url;
 
-    const fake = new FakeProvider((req) => {
+    fake = new FakeProvider((req) => {
       if (req.input.includes('PROVIDER_DOWN')) {
         throw new ProviderError('provider is down', 'provider_unavailable', true);
       }
       if (req.input.includes('MALFORMED')) {
         return 'not json';
+      }
+      if (req.input.includes('SUBCENT')) {
+        return JSON.stringify(
+          makeRawExtraction({
+            total: '0.0098',
+            tax_amount: '0',
+            line_items: Array.from({ length: 2 }, () => ({
+              description: 'Item',
+              quantity: '1',
+              unit_price: '0.0049',
+              amount: '0.0049',
+            })),
+          }),
+        );
       }
       if (req.input.includes('REJECT_ARITH')) {
         return JSON.stringify(makeRawExtraction({ total: '9999.00' }));
@@ -82,6 +97,30 @@ describe('Invoices API (e2e)', () => {
     expect(second.body.invoice.id).toBe(first.body.invoice.id);
   });
 
+  it('returns a technical failure before PostgreSQL can round monetary values', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/invoices')
+      .send({ text: 'SUBCENT' })
+      .expect(422);
+    expect(res.body.error.code).toBe('number_out_of_range');
+    const result = await pool.query('SELECT status, total FROM invoices');
+    expect(result.rows).toEqual([{ status: 'failed', total: null }]);
+  });
+
+  it('keeps SQL and invoice text out of persistence errors', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/invoices')
+      .send({ text: 'PRIVATE_INVOICE\u0000TEXT' })
+      .expect(500);
+    expect(res.body).toEqual({
+      error: {
+        category: 'persistence',
+        code: 'persistence_error',
+        message: 'Failed to persist invoice',
+      },
+    });
+  });
+
   it('returns a business rejection as a normal result', async () => {
     const res = await request(app.getHttpServer())
       .post('/invoices')
@@ -109,6 +148,24 @@ describe('Invoices API (e2e)', () => {
     expect(res.body.error.retryable).toBe(true);
     const rows = await pool.query<{ status: string }>('SELECT status FROM invoices');
     expect(rows.rows.every((r) => r.status === 'failed')).toBe(true);
+  });
+
+  it('can retry the same processing identity after a provider failure', async () => {
+    const extract = jest
+      .spyOn(fake, 'extract')
+      .mockRejectedValueOnce(
+        new ProviderError('temporarily unavailable', 'provider_unavailable', true),
+      );
+    try {
+      const submit = () => request(app.getHttpServer()).post('/invoices').send({ text: 'RETRY' });
+      await submit().expect(502);
+      const res = await submit().expect(201);
+      expect(res.body.idempotent).toBe(false);
+      const rows = await pool.query('SELECT status FROM invoices ORDER BY created_at');
+      expect(rows.rows).toEqual([{ status: 'failed' }, { status: 'accepted' }]);
+    } finally {
+      extract.mockRestore();
+    }
   });
 
   it('serves the generated OpenAPI document', async () => {

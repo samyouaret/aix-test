@@ -16,8 +16,6 @@ export interface ProcessingIdentity {
 export interface StoredInvoice {
   invoice: InvoiceRow;
   lineItems: LineItemRow[];
-  /** False when this row already existed (idempotent replay / concurrent submission). */
-  created: boolean;
 }
 
 @Injectable()
@@ -26,28 +24,28 @@ export class InvoiceRepository {
 
   /** Reuse an existing *completed* result for this exact processing identity. */
   async findCompleted(identity: ProcessingIdentity): Promise<StoredInvoice | null> {
-    const [invoice] = await this.database.db
-      .select()
-      .from(invoices)
-      .where(
-        and(
-          eq(invoices.inputHash, identity.inputHash),
-          eq(invoices.model, identity.model),
-          eq(invoices.promptVersion, identity.promptVersion),
-          inArray(invoices.status, ['accepted', 'rejected']),
-        ),
-      )
-      .limit(1);
+    try {
+      const [invoice] = await this.database.db
+        .select()
+        .from(invoices)
+        .where(
+          and(
+            eq(invoices.inputHash, identity.inputHash),
+            eq(invoices.model, identity.model),
+            eq(invoices.promptVersion, identity.promptVersion),
+            inArray(invoices.status, ['accepted', 'rejected']),
+          ),
+        )
+        .limit(1);
 
-    if (!invoice) return null;
-    return { invoice, lineItems: await this.loadLines(invoice.id), created: false };
+      if (!invoice) return null;
+      return { invoice, lineItems: await this.loadLines(invoice.id) };
+    } catch (error) {
+      throw persistenceError('Failed to retrieve completed invoice', error);
+    }
   }
 
-  /**
-   * Persist a completed (accepted/rejected) outcome and its line items in one transaction.
-   * If a concurrent request already inserted the same processing identity, the unique index
-   * rejects this insert and we return the winner — no application-level check-then-insert race.
-   */
+  /** Persist a completed outcome and its line items atomically. */
   async insertCompleted(
     identity: ProcessingIdentity,
     extraction: ExtractionResult,
@@ -95,18 +93,10 @@ export class InvoiceRepository {
           .where(eq(invoiceLineItems.invoiceId, invoice.id))
           .orderBy(asc(invoiceLineItems.position));
 
-        return { invoice, lineItems, created: true };
+        return { invoice, lineItems };
       });
     } catch (error) {
-      if (isUniqueViolation(error)) {
-        const existing = await this.findCompleted(identity);
-        if (existing) return existing;
-      }
-      throw new PersistenceError(
-        `Failed to persist invoice: ${(error as Error).message}`,
-        'persistence_error',
-        500,
-      );
+      throw persistenceError('Failed to persist invoice', error);
     }
   }
 
@@ -135,14 +125,18 @@ export class InvoiceRepository {
   }
 
   async findById(id: string): Promise<StoredInvoice | null> {
-    const [invoice] = await this.database.db
-      .select()
-      .from(invoices)
-      .where(eq(invoices.id, id))
-      .limit(1);
+    try {
+      const [invoice] = await this.database.db
+        .select()
+        .from(invoices)
+        .where(eq(invoices.id, id))
+        .limit(1);
 
-    if (!invoice) return null;
-    return { invoice, lineItems: await this.loadLines(invoice.id), created: false };
+      if (!invoice) return null;
+      return { invoice, lineItems: await this.loadLines(invoice.id) };
+    } catch (error) {
+      throw persistenceError('Failed to retrieve invoice', error);
+    }
   }
 
   private loadLines(invoiceId: string): Promise<LineItemRow[]> {
@@ -154,7 +148,6 @@ export class InvoiceRepository {
   }
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  const candidate = error as { code?: string; cause?: { code?: string } } | null;
-  return candidate?.code === '23505' || candidate?.cause?.code === '23505';
+function persistenceError(message: string, cause: unknown): PersistenceError {
+  return new PersistenceError(message, 'persistence_error', 500, { cause });
 }

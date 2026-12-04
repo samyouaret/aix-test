@@ -90,6 +90,25 @@ describe('metrics', () => {
     expect(expectedRejectionCause(null)).toBeNull();
   });
 
+  it('requires a known rejection cause and a rejected outcome', () => {
+    const expected = {
+      ...EXPECTED,
+      status: 'rejected' as const,
+      rejection_reason: 'Required field missing: invoice date.',
+    };
+    expect(compare(makeRawExtraction(), expected).rejectionCauseCorrect).toBe(false);
+    const missingDate = makeRawExtraction({ invoice_date: null });
+    expect(compare(missingDate, expected).rejectionCauseCorrect).toBe(true);
+    expect(
+      compare(missingDate, { ...expected, rejection_reason: 'Unknown reason' })
+        .rejectionCauseCorrect,
+    ).toBe(false);
+    expect(
+      compare(makeRawExtraction(), { ...expected, rejection_reason: 'Unknown reason' })
+        .rejectionCauseCorrect,
+    ).toBe(false);
+  });
+
   it('computes per-field accuracy', () => {
     const good = compare(makeRawExtraction());
     const bad = compare(makeRawExtraction({ currency: 'USD' }));
