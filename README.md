@@ -125,8 +125,15 @@ accuracy, token usage and estimated cost (override prices with `EVAL_INPUT_PRICE
 
 ## CI
 
-`.github/workflows/ci.yml` runs lint, build, unit, integration and E2E tests on Node 24.
-Integration/E2E use Testcontainers, which works on the hosted runner's Docker.
+`.github/workflows/ci.yml` has two jobs on Node 24:
+
+- **verify** — lint, build, unit, integration and E2E tests. Integration/E2E use Testcontainers,
+  which works on the hosted runner's Docker.
+- **evaluate** — runs `npm run eval` and uploads `evaluation-report.json`. It uses `AI_PROVIDER`
+  (`deepseek` by default, or `openai`) and the matching secret: `DEEPSEEK_API_KEY` or
+  `OPENAI_API_KEY`. Set the repo variable `AI_PROVIDER` to change the default, or trigger the
+  workflow manually (**Actions → CI → Run workflow**) and pick the provider input. Fork PRs skip
+  this job because secrets aren't available there.
 
 ## Layout
 
