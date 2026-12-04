@@ -17,7 +17,8 @@
     "test:e2e": "jest --config ./jest-e2e.config.js --runInBand",
     "test:cov": "jest --coverage",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "eval": "ts-node src/evaluation/cli.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.12",

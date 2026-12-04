@@ -2,6 +2,13 @@ import type { InvoiceExtraction } from '../domain/contract';
 import { ExtractionError } from '../domain/errors';
 import { invoiceExtractionSchema } from '../domain/schema';
 
+/** Some JSON-mode models wrap output in a markdown fence; strip it before parsing. */
+function stripCodeFence(text: string): string {
+  const trimmed = text.trim();
+  const match = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return match ? match[1].trim() : trimmed;
+}
+
 /**
  * Parse and structurally validate raw provider output. LLM output is untrusted:
  *   - empty content            → empty_response
@@ -9,7 +16,7 @@ import { invoiceExtractionSchema } from '../domain/schema';
  *   - JSON that fails Zod      → schema_mismatch
  */
 export function parseExtractionOutput(rawText: string): InvoiceExtraction {
-  const text = rawText.trim();
+  const text = stripCodeFence(rawText);
   if (text.length === 0) {
     throw new ExtractionError('Model returned an empty response', 'empty_response');
   }

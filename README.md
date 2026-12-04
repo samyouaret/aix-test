@@ -37,6 +37,17 @@ Both providers use the same OpenAI SDK transport (`OpenAiCompatibleProvider`); s
 Config: `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`, `DEEPSEEK_BASE_URL`; `OPENAI_API_KEY`,
 `OPENAI_MODEL`, `OPENAI_BASE_URL`.
 
+## Evaluation
+
+`npm run eval` runs the production extraction pipeline (same providers, prompts, validation)
+over `samples_v0.1/` and compares every invoice against `expected.json`.
+
+It reports, per the brief: accuracy for `supplier_name`, `invoice_number`, `invoice_date`,
+`currency`, `total`, `tax_amount`, `line_items` (a line item counts only if every field
+matches) and `status`; rejection-cause accuracy; token usage; and estimated cost (pricing is
+overridable with `EVAL_INPUT_PRICE_PER_1M` / `EVAL_OUTPUT_PRICE_PER_1M`). Numbers are compared
+numerically, never as strings. A full report is written to `evaluation-report.json`.
+
 ## Layout
 
 ```

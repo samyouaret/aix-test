@@ -27,12 +27,24 @@ export interface ExtractionResult {
   usage: TokenUsage;
 }
 
+/** Usage/attempts attached to a thrown ExtractionError, so failures still report cost. */
+export interface ExtractionFailureDetails {
+  attempts: number;
+  usage: TokenUsage;
+}
+
 function addUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
   return {
     promptTokens: a.promptTokens + b.promptTokens,
     completionTokens: a.completionTokens + b.completionTokens,
     totalTokens: a.totalTokens + b.totalTokens,
   };
+}
+
+function attachFailure(error: unknown, details: ExtractionFailureDetails): void {
+  if (error instanceof ExtractionError) {
+    Object.assign(error, details);
+  }
 }
 
 /**
@@ -56,7 +68,13 @@ export class ExtractionPipeline {
         correction: { previousOutput: first.rawText, issue: (error as ExtractionError).message },
       };
       const second = await this.provider.extract(correction);
-      return this.build(second, 2, addUsage(first.usage, second.usage));
+      const totalUsage = addUsage(first.usage, second.usage);
+      try {
+        return this.build(second, 2, totalUsage);
+      } catch (secondError) {
+        attachFailure(secondError, { attempts: 2, usage: totalUsage });
+        throw secondError;
+      }
     }
   }
 

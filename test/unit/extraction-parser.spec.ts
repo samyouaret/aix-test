@@ -8,6 +8,12 @@ describe('parseExtractionOutput', () => {
     expect(parseExtractionOutput(JSON.stringify(raw))).toEqual(raw);
   });
 
+  it('parses JSON wrapped in a markdown code fence (json-mode models)', () => {
+    const raw = makeRawExtraction();
+    const fenced = `\`\`\`json\n${JSON.stringify(raw)}\n\`\`\``;
+    expect(parseExtractionOutput(fenced)).toEqual(raw);
+  });
+
   it('rejects an empty response', () => {
     expect(() => parseExtractionOutput('')).toThrow(ExtractionError);
     try {
