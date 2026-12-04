@@ -1,7 +1,7 @@
-import { normalizeExtraction } from '../../src/ai/normalize';
-import { evaluateInvoice } from '../../src/domain/business';
-import type { InvoiceExtraction } from '../../src/domain/contract';
-import { makeRawExtraction } from '../helpers/fixtures';
+import { normalizeExtraction } from '../ai/normalize';
+import { evaluateInvoice } from './business';
+import type { InvoiceExtraction } from './contract';
+import { makeRawExtraction } from '../../test/helpers/fixtures';
 
 function decide(overrides: Partial<InvoiceExtraction>) {
   const raw = makeRawExtraction(overrides);

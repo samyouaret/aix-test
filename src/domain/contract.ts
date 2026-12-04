@@ -59,21 +59,24 @@ export interface NormalizedExtraction {
 export type InvoiceStatus = 'accepted' | 'rejected';
 
 /** Persisted outcome: a business decision, or a technical failure. */
-export type InvoiceOutcome = InvoiceStatus | 'failed';
+export const INVOICE_OUTCOMES = ['accepted', 'rejected', 'failed'] as const;
+export type InvoiceOutcome = (typeof INVOICE_OUTCOMES)[number];
 
 /**
  * Stable rejection causes. The human-readable wording may change, but these codes are what
  * evaluation compares, so a rejection's *cause* stays identifiable.
  */
-export type RejectionCause =
-  | 'missing_supplier_name'
-  | 'missing_invoice_number'
-  | 'missing_invoice_date'
-  | 'invalid_date'
-  | 'missing_currency'
-  | 'invalid_currency'
-  | 'missing_total'
-  | 'arithmetic_mismatch';
+export const REJECTION_CAUSES = [
+  'missing_supplier_name',
+  'missing_invoice_number',
+  'missing_invoice_date',
+  'invalid_date',
+  'missing_currency',
+  'invalid_currency',
+  'missing_total',
+  'arithmetic_mismatch',
+] as const;
+export type RejectionCause = (typeof REJECTION_CAUSES)[number];
 
 /** Result of applying deterministic business rules to a normalized extraction. */
 export interface BusinessDecision {

@@ -1,4 +1,4 @@
-import { sha256Hex } from '../../src/invoices/hash';
+import { sha256Hex } from './hash';
 
 describe('sha256Hex', () => {
   it('matches the known SHA-256 of "abc"', () => {

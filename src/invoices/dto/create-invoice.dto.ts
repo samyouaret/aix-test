@@ -1,15 +1,15 @@
-import { z } from 'zod';
+import { ApiProperty } from '@nestjs/swagger';
+import { IsString, Length } from 'class-validator';
 
 export const MAX_INPUT_CHARS = 20000;
 
-export const createInvoiceSchema = z
-  .object({
-    text: z
-      .string()
-      .trim()
-      .min(1, 'text must not be empty')
-      .max(MAX_INPUT_CHARS, `text must be at most ${MAX_INPUT_CHARS} characters`),
+export class CreateInvoiceDto {
+  @ApiProperty({
+    description: 'Plain-text invoice content.',
+    minLength: 1,
+    maxLength: MAX_INPUT_CHARS,
   })
-  .strict();
-
-export type CreateInvoiceInput = z.infer<typeof createInvoiceSchema>;
+  @IsString()
+  @Length(1, MAX_INPUT_CHARS)
+  text!: string;
+}

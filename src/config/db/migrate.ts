@@ -15,7 +15,7 @@ async function main(): Promise<void> {
 
   const pool = new Pool({ connectionString });
   try {
-    await migrate(drizzle(pool), { migrationsFolder: join(__dirname, '../../drizzle') });
+    await migrate(drizzle(pool), { migrationsFolder: join(__dirname, '../../../drizzle') });
     console.log('Database migrations applied.');
   } finally {
     await pool.end();

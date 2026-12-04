@@ -1,5 +1,5 @@
-import { ExtractionError } from '../../src/domain/errors';
-import { parseDecimal } from '../../src/domain/numbers';
+import { ExtractionError } from './errors';
+import { parseDecimal } from './numbers';
 
 describe('parseDecimal', () => {
   it.each([

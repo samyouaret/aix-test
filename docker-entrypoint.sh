@@ -2,7 +2,7 @@
 set -e
 
 echo "Applying database migrations..."
-node dist/db/migrate.js
+node dist/config/db/migrate.js
 
 echo "Starting application..."
 exec node dist/main.js

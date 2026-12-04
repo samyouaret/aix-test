@@ -1,7 +1,7 @@
-import { normalizeExtraction } from '../../src/ai/normalize';
-import { evaluateInvoice } from '../../src/domain/business';
-import type { InvoiceExtraction } from '../../src/domain/contract';
-import type { GroundTruth } from '../../src/evaluation/dataset.loader';
+import { normalizeExtraction } from '../ai/normalize';
+import { evaluateInvoice } from '../domain/business';
+import type { InvoiceExtraction } from '../domain/contract';
+import type { GroundTruth } from './dataset.loader';
 import {
   compareInvoice,
   decimalEqual,
@@ -9,8 +9,8 @@ import {
   fieldAccuracies,
   lineItemsEqual,
   textEqual,
-} from '../../src/evaluation/metrics';
-import { makeRawExtraction } from '../helpers/fixtures';
+} from './metrics';
+import { makeRawExtraction } from '../../test/helpers/fixtures';
 
 const EXPECTED: GroundTruth = {
   file: 'invoice_01.txt',
@@ -76,7 +76,6 @@ describe('metrics', () => {
   it('flags a mismatched field', () => {
     const comparison = compare(makeRawExtraction({ total: '1842.31' }));
     expect(comparison.fields.total).toBe(false);
-    // total mismatch also makes the invoice rejected, so status differs too
     expect(comparison.fields.status).toBe(false);
   });
 

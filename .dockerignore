@@ -3,6 +3,7 @@ dist
 coverage
 .git
 .github
+docs
 .env
 .env.*
 !.env.example

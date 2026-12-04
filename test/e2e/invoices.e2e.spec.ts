@@ -5,6 +5,7 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { FakeProvider } from '../../src/ai/provider/fake.provider';
 import { AI_PROVIDER } from '../../src/ai/provider/provider';
+import { configureApp } from '../../src/config/app.setup';
 import { ProviderError } from '../../src/domain/errors';
 import { makeRawExtraction } from '../helpers/fixtures';
 import { startTestDatabase, type TestDatabase } from '../helpers/postgres';
@@ -39,6 +40,7 @@ describe('Invoices API (e2e)', () => {
       .compile();
 
     app = moduleRef.createNestApplication();
+    configureApp(app);
     await app.init();
     pool = new Pool({ connectionString: db.url });
   });
@@ -107,6 +109,15 @@ describe('Invoices API (e2e)', () => {
     expect(res.body.error.retryable).toBe(true);
     const rows = await pool.query<{ status: string }>('SELECT status FROM invoices');
     expect(rows.rows.every((r) => r.status === 'failed')).toBe(true);
+  });
+
+  it('serves the generated OpenAPI document', async () => {
+    const res = await request(app.getHttpServer()).get('/openapi.json').expect(200);
+    expect(res.body.openapi).toMatch(/^3\./);
+    expect(Object.keys(res.body.paths)).toEqual(
+      expect.arrayContaining(['/invoices', '/invoices/{id}']),
+    );
+    expect(res.body.components.schemas).toHaveProperty('InvoiceResultDto');
   });
 
   it('returns 400 for an invalid payload', async () => {

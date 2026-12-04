@@ -1,8 +1,8 @@
-import { ExtractionPipeline } from '../../src/ai/extraction-pipeline';
-import { FakeProvider } from '../../src/ai/provider/fake.provider';
-import type { ExtractionRequest } from '../../src/ai/provider/provider';
-import { ProviderError } from '../../src/domain/errors';
-import { makeRawExtraction } from '../helpers/fixtures';
+import { ProviderError } from '../domain/errors';
+import { ExtractionPipeline } from './extraction-pipeline';
+import { FakeProvider } from './provider/fake.provider';
+import type { ExtractionRequest } from './provider/provider';
+import { makeRawExtraction } from '../../test/helpers/fixtures';
 
 const validJson = JSON.stringify(makeRawExtraction());
 

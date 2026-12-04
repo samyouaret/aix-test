@@ -1,6 +1,6 @@
 import { ArgumentsHost, Catch, HttpException, type ExceptionFilter } from '@nestjs/common';
 import type { Response } from 'express';
-import { AppError, ProviderError } from '../domain/errors';
+import { AppError, ProviderError } from '../../domain/errors';
 
 /**
  * Single place that turns classified errors into HTTP responses (spec §4). Business rejections

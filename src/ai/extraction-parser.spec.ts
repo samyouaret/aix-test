@@ -1,6 +1,6 @@
-import { ExtractionError } from '../../src/domain/errors';
-import { parseExtractionOutput } from '../../src/ai/extraction-parser';
-import { makeRawExtraction } from '../helpers/fixtures';
+import { ExtractionError } from '../domain/errors';
+import { parseExtractionOutput } from './extraction-parser';
+import { makeRawExtraction } from '../../test/helpers/fixtures';
 
 describe('parseExtractionOutput', () => {
   it('parses a valid extraction', () => {

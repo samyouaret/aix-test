@@ -1,4 +1,4 @@
-import { parseDate } from '../../src/domain/dates';
+import { parseDate } from './dates';
 
 describe('parseDate', () => {
   it.each([

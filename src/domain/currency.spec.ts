@@ -1,4 +1,4 @@
-import { toIsoCurrency } from '../../src/domain/currency';
+import { toIsoCurrency } from './currency';
 
 describe('toIsoCurrency', () => {
   it.each([

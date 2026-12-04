@@ -61,17 +61,20 @@ Errors use a classified body: `{ error: { category, code, message, retryable? } 
 
 ## OpenAPI & Postman
 
-- [`openapi/openapi.yaml`](openapi/openapi.yaml) — OpenAPI 3.0.3 spec (import into Swagger
-  Editor, Insomnia, Postman, etc.).
-- [`postman/`](postman/) — a collection with 27 executable checks plus an environment. Run the
-  **Invoices** folder in order, or headless:
+The OpenAPI document is generated from the controllers and DTO decorators by `@nestjs/swagger`:
 
-  ```bash
-  docker compose up --build -d
-  npx newman run "postman/Cognivra Invoice Intake.postman_collection.json" \
-    -e "postman/Cognivra Invoice Intake.postman_environment.json"
-  docker compose down -v
-  ```
+- Swagger UI: `http://localhost:3000/docs`
+- Generated spec (JSON): `http://localhost:3000/openapi.json`
+
+[`docs/`](docs/) holds a Postman collection with 27 executable checks plus an environment. Run
+the **Invoices** folder in order, or headless:
+
+```bash
+docker compose up --build -d
+npx newman run "docs/Cognivra Invoice Intake.postman_collection.json" \
+  -e "docs/Cognivra Invoice Intake.postman_environment.json"
+docker compose down -v
+```
 
 ## AI providers
 
@@ -129,14 +132,19 @@ Integration/E2E use Testcontainers, which works on the hosted runner's Docker.
 
 ```
 src/
+  config/         app setup (validation + Swagger) and the DB migration runner
+  common/errors/  exception filter
   domain/         provider-agnostic contracts, normalization, business rules, errors
   ai/             provider abstraction (DeepSeek/OpenAI), prompts, parser, pipeline
-  invoices/       HTTP API, orchestration, Drizzle schema + repository, hashing
+  invoices/       HTTP API (controller + DTOs), orchestration, Drizzle schema + repository
   evaluation/     dataset loading, metrics, cost, runner, CLI
-  db/             migration runner (used by the Docker entrypoint)
 drizzle/          SQL migrations
-test/             unit, integration, e2e, helpers
+test/             integration, e2e, helpers
+docs/             Postman collection + environment
 ```
+
+Unit tests live next to their source files (`*.spec.ts`); integration and end-to-end tests stay
+under `test/`.
 
 ## Trade-offs / assumptions
 
