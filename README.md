@@ -24,6 +24,19 @@ npm run test:int              # integration (Testcontainers PostgreSQL)
 npm run test:e2e              # e2e
 ```
 
+## AI providers
+
+Both providers use the same OpenAI SDK transport (`OpenAiCompatibleProvider`); select with
+`AI_PROVIDER`.
+
+| `AI_PROVIDER` | Endpoint | Default model | Structured output |
+|---|---|---|---|
+| `deepseek` (default) | `https://api.deepseek.com` | `deepseek-v4-flash` | JSON mode (`json_object`) + schema in prompt, enforced by Zod |
+| `openai` | `https://api.openai.com/v1` | `gpt-4o-mini` | native JSON schema (`json_schema`) |
+
+Config: `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`, `DEEPSEEK_BASE_URL`; `OPENAI_API_KEY`,
+`OPENAI_MODEL`, `OPENAI_BASE_URL`.
+
 ## Layout
 
 ```
