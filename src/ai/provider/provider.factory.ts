@@ -5,11 +5,11 @@ import { OpenAiProvider } from './openai.provider';
 import type { AiProvider } from './provider';
 
 /**
- * Build the configured provider. `AI_PROVIDER` selects it (default: deepseek).
+ * Build the configured provider. `AI_PROVIDER` selects it (default: openai).
  * Used by the Nest module and by the evaluation CLI so both take the same path.
  */
 export function createProvider(config: ConfigService): AiProvider {
-  const kind = (config.get<string>('AI_PROVIDER') ?? 'deepseek').toLowerCase();
+  const kind = (config.get<string>('AI_PROVIDER') ?? 'openai').toLowerCase();
   switch (kind) {
     case 'deepseek':
       return new DeepSeekProvider(config);

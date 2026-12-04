@@ -9,8 +9,8 @@ on:
       provider:
         description: AI provider for the evaluation run
         type: choice
-        options: [deepseek, openai]
-        default: deepseek
+        options: [openai, deepseek]
+        default: openai
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -52,8 +52,8 @@ jobs:
     # Secrets are not available to workflows triggered from forks.
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     env:
-      # Manual run input wins, then the repo variable AI_PROVIDER, then deepseek.
-      AI_PROVIDER: ${{ github.event.inputs.provider || vars.AI_PROVIDER || 'deepseek' }}
+      # Manual run input wins, then the repo variable AI_PROVIDER, then openai.
+      AI_PROVIDER: ${{ github.event.inputs.provider || vars.AI_PROVIDER || 'openai' }}
       DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
     steps:

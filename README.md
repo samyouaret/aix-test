@@ -26,23 +26,41 @@ reason, and never validates its own extraction.
 
 ## Quick start
 
-### Docker (one command)
+### Docker
+
+Use Docker Compose 2.30 or newer. Copy the template, then set `OPENAI_API_KEY` in `.env`
+before starting the app:
 
 ```bash
-cp .env.example .env        # set DEEPSEEK_API_KEY
+cp .env.example .env
 docker compose up --build
 ```
 
-`app` waits for Postgres, applies migrations, then serves on `:3000` (override the host port
-with `APP_PORT=3010 docker compose up`).
+Compose loads the same `.env` into the API and evaluation containers. Use literal
+`KEY=value` entries without surrounding quotes. The file supplies the provider, API keys,
+model names, endpoints, database URL, and optional evaluation pricing. Exported shell values
+for these settings have no effect on these Compose commands.
 
-### Local
+The app waits for Postgres, applies migrations, then serves on `http://localhost:3000`.
+For an existing `.env`, set `DATABASE_URL=postgres://postgres:postgres@db:5432/invoices`
+to use the bundled database.
+
+To use another model, edit `OPENAI_MODEL` in `.env`. To switch to DeepSeek, set
+`AI_PROVIDER=deepseek` and fill in `DEEPSEEK_API_KEY` and `DEEPSEEK_MODEL` in the same file.
+Apply the change with `docker compose up -d --force-recreate app`. Each evaluation run
+reads the current `.env`.
+
+### Local Node.js
+
+Use a running PostgreSQL instance. In `.env`, set the provider key and set
+`DATABASE_URL` to your local database URL, such as
+`postgres://postgres:postgres@localhost:5432/invoices`.
 
 ```bash
-cp .env.example .env        # set DEEPSEEK_API_KEY and DATABASE_URL
 npm install
 npm run build
-npm run start:dev           # or: docker compose up db, then run the app locally
+npm run db:migrate
+npm run start:dev
 ```
 
 ## API
@@ -83,8 +101,8 @@ Both providers share the OpenAI SDK transport (`OpenAiCompatibleProvider`); sele
 
 | `AI_PROVIDER` | Endpoint | Default model | Structured output |
 |---|---|---|---|
-| `deepseek` (default) | `https://api.deepseek.com` | `deepseek-v4-flash` | JSON mode (`json_object`) + schema in prompt, enforced by Zod |
-| `openai` | `https://api.openai.com/v1` | `gpt-4o-mini` | native JSON schema (`json_schema`) |
+| `openai` (default) | `https://api.openai.com/v1` | `gpt-4o-mini` | native JSON schema (`json_schema`) |
+| `deepseek` | `https://api.deepseek.com` | `deepseek-v4-flash` | JSON mode (`json_object`) + schema in prompt, enforced by Zod |
 
 Config: `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`, `DEEPSEEK_BASE_URL`; `OPENAI_API_KEY`,
 `OPENAI_MODEL`, `OPENAI_BASE_URL`.
@@ -128,8 +146,7 @@ accuracy, token usage and **cost per document** as well as in total (override pr
 `EVAL_INPUT_PRICE_PER_1M` / `EVAL_OUTPUT_PRICE_PER_1M`). The full report is written to
 `evaluation-report.json`.
 
-Or run it entirely in Docker with one command (no local install; builds what it needs and reads
-`.env` for the API key):
+To run the evaluation in Docker, configure the provider and model in `.env`, then run:
 
 ```bash
 docker compose --profile tools run --rm --build --no-deps eval
@@ -141,11 +158,10 @@ docker compose --profile tools run --rm --build --no-deps eval
 
 - **verify** — lint, build, unit, integration and E2E tests. Integration/E2E use Testcontainers,
   which works on the hosted runner's Docker.
-- **evaluate** — runs `npm run eval` and uploads `evaluation-report.json`. It uses `AI_PROVIDER`
-  (`deepseek` by default, or `openai`) and the matching secret: `DEEPSEEK_API_KEY` or
-  `OPENAI_API_KEY`. Set the repo variable `AI_PROVIDER` to change the default, or trigger the
-  workflow manually (**Actions → CI → Run workflow**) and pick the provider input. Fork PRs skip
-  this job because secrets aren't available there.
+- **evaluate** — runs `npm run eval` and uploads `evaluation-report.json`. It defaults to
+  OpenAI and requires the `OPENAI_API_KEY` repository secret. To use DeepSeek, set the
+  repository variable `AI_PROVIDER=deepseek` or select DeepSeek when dispatching the workflow
+  manually, and configure `DEEPSEEK_API_KEY`. Fork PRs skip this job.
 
 ## Layout
 

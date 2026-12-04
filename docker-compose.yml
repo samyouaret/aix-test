@@ -14,18 +14,17 @@ services:
       - pgdata:/var/lib/postgresql/data
 
   app:
-    build: .
+    build:
+      context: .
+      target: runtime
+    env_file:
+      - path: .env
+        required: true
+        format: raw
     environment:
-      DATABASE_URL: postgres://postgres:postgres@db:5432/invoices
-      PORT: 3000
-      AI_PROVIDER: ${AI_PROVIDER:-deepseek}
-      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
-      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
-      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-v4-flash}
-      OPENAI_API_KEY: ${OPENAI_API_KEY}
-      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      PORT: "3000"
     ports:
-      - '${APP_PORT:-3000}:3000'
+      - '3000:3000'
     depends_on:
       db:
         condition: service_healthy
@@ -35,14 +34,10 @@ services:
     build:
       context: .
       target: eval
-    environment:
-      AI_PROVIDER: ${AI_PROVIDER:-deepseek}
-      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
-      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
-      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-v4-flash}
-      OPENAI_API_KEY: ${OPENAI_API_KEY}
-      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
-      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+    env_file:
+      - path: .env
+        required: true
+        format: raw
 
 volumes:
   pgdata:

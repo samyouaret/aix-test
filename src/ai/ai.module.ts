@@ -5,7 +5,7 @@ import { createProvider } from './provider/provider.factory';
 
 /**
  * AI module: provider interface, provider implementations, prompts, normalization.
- * The concrete provider (deepseek by default, or openai) is bound to the `AI_PROVIDER` token
+ * The concrete provider (openai by default, or deepseek) is bound to the `AI_PROVIDER` token
  * so it can be swapped in tests.
  */
 @Module({
