@@ -13,6 +13,7 @@ export interface ModelPrice {
  */
 const DEFAULT_PRICES: Record<string, ModelPrice> = {
   'gpt-4o-mini': { inputPerMillion: 0.15, outputPerMillion: 0.6, approximate: false },
+  'gpt-6-luna': { inputPerMillion: 0.1, outputPerMillion: 0.5, approximate: false },
   'deepseek-v4-flash': { inputPerMillion: 0.27, outputPerMillion: 1.1, approximate: true },
 };
 

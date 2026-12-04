@@ -159,9 +159,10 @@ docker compose --profile tools run --rm --build --no-deps eval
 - **verify** — lint, build, unit, integration and E2E tests. Integration/E2E use Testcontainers,
   which works on the hosted runner's Docker.
 - **evaluate** — runs `npm run eval` and uploads `evaluation-report.json`. It defaults to
-  OpenAI and requires the `OPENAI_API_KEY` repository secret. To use DeepSeek, set the
-  repository variable `AI_PROVIDER=deepseek` or select DeepSeek when dispatching the workflow
-  manually, and configure `DEEPSEEK_API_KEY`. Fork PRs skip this job.
+  OpenAI with `gpt-6-luna` and requires the `OPENAI_API_KEY` repository secret. Set the
+  `OPENAI_MODEL` repository variable to select a different OpenAI model. To use DeepSeek,
+  set the repository variable `AI_PROVIDER=deepseek` or select DeepSeek when dispatching the
+  workflow manually, and configure `DEEPSEEK_API_KEY`. Fork PRs skip this job.
 
 ## Layout
 
