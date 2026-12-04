@@ -2,31 +2,65 @@
 
 AI-native invoice intake: an LLM extracts structured fields from plain-text invoices, and
 deterministic application code validates and decides. Built with NestJS + PostgreSQL (Drizzle)
-+ Zod + the OpenAI SDK.
++ Zod + the OpenAI SDK (OpenAI and DeepSeek). See `spec.md` for the brief.
 
-> Status: under construction, milestone by milestone. See `spec.md` for the brief.
+**Golden rule:** use AI where probabilistic reasoning adds value; use conventional software
+engineering everywhere correctness, consistency and reliability matter.
 
-## Principles
+## How it works
 
-- Backend owns correctness; LLM output is untrusted input.
-- Fail explicitly — never silently invent, correct, or discard extracted values.
-- Keep provider/SDK types behind a common interface.
-- Modular monolith, simple and testable.
+```
+POST /invoices { text }
+  → SHA-256 input fingerprint
+  → reuse a completed result for (hash, model, prompt_version)?  (idempotent replay)
+  → provider extraction (DeepSeek/OpenAI, structured output)
+  → parse + Zod structural validation  (empty/malformed/schema errors → classified)
+  → deterministic normalization        (locale numbers, real dates, currency → ISO 4217)
+  → deterministic business validation  (exact decimal sum, required fields, valid date)
+  → persist outcome (accepted | rejected | failed) + line items, in one transaction
+  → return the result
+```
 
-## Getting started
+LLM output is treated as untrusted input. The model never decides `status` or the rejection
+reason, and never validates its own extraction.
+
+## Quick start
+
+### Docker (one command)
 
 ```bash
-cp .env.example .env          # then set OPENAI_API_KEY / DATABASE_URL
+cp .env.example .env        # set DEEPSEEK_API_KEY
+docker compose up --build
+```
+
+`app` waits for Postgres, applies migrations, then serves on `:3000`.
+
+### Local
+
+```bash
+cp .env.example .env        # set DEEPSEEK_API_KEY and DATABASE_URL
 npm install
 npm run build
-npm run test                  # unit
-npm run test:int              # integration (Testcontainers PostgreSQL)
-npm run test:e2e              # e2e
+npm run start:dev           # or: docker compose up db, then run the app locally
 ```
+
+## API
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/invoices` | Body `{ "text": "<invoice text>" }`. Returns `{ idempotent, invoice }`. |
+| `GET` | `/invoices/:id` | Returns a stored invoice, or 404. |
+
+`invoice` includes `status` (`accepted` / `rejected` / `failed`), `rejectionCause`,
+`rejectionReason`, the normalized fields, `lineItems`, `model`, `promptVersion`, `inputHash`.
+
+Errors use a classified body: `{ error: { category, code, message, retryable? } }`
+(categories: `request`, `provider`, `extraction`, `persistence`). Business rejections are
+**not** errors — they return a normal result with `status: "rejected"`.
 
 ## AI providers
 
-Both providers use the same OpenAI SDK transport (`OpenAiCompatibleProvider`); select with
+Both providers share the OpenAI SDK transport (`OpenAiCompatibleProvider`); select with
 `AI_PROVIDER`.
 
 | `AI_PROVIDER` | Endpoint | Default model | Structured output |
@@ -37,35 +71,67 @@ Both providers use the same OpenAI SDK transport (`OpenAiCompatibleProvider`); s
 Config: `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`, `DEEPSEEK_BASE_URL`; `OPENAI_API_KEY`,
 `OPENAI_MODEL`, `OPENAI_BASE_URL`.
 
+## Validation layers
+
+1. **Structural** — Zod validates the raw provider output (types, required keys, no extras).
+2. **Business** — deterministic: required fields, real calendar date, ISO 4217 currency, and
+   `sum(line item amounts) + tax == total` in exact decimal arithmetic (Decimal.js). Totals are
+   never altered to make the check pass.
+3. **Semantic** — measured offline by the evaluation runner against ground truth; never asked
+   of the model itself.
+
+Invalid dates are returned as `null` (never "corrected"); numbers are compared numerically.
+
+## Idempotency
+
+The SHA-256 of the input is a *fingerprint*; the *processing identity* is
+`(input_hash, model, prompt_version)` so a document can be reprocessed after a model/prompt
+change. A **partial unique index** (`status <> 'failed'`) makes concurrent duplicates safe at
+the database level and lets technical failures be recorded without blocking a later retry.
+
+## Testing
+
+```bash
+npm test          # unit (domain helpers, business rules, parser, pipeline, metrics)
+npm run test:int  # integration: Testcontainers PostgreSQL (migrations, idempotency, concurrency)
+npm run test:e2e  # HTTP through the real Nest app with a deterministic fake provider
+```
+
 ## Evaluation
 
-`npm run eval` runs the production extraction pipeline (same providers, prompts, validation)
-over `samples_v0.1/` and compares every invoice against `expected.json`.
+`npm run eval` runs the production pipeline over `samples_v0.1/` against `expected.json` and
+reports per-field accuracy (`supplier_name`, `invoice_number`, `invoice_date`, `currency`,
+`total`, `tax_amount`, `line_items` — all fields must match — and `status`), rejection-cause
+accuracy, token usage and estimated cost (override prices with `EVAL_INPUT_PRICE_PER_1M` /
+`EVAL_OUTPUT_PRICE_PER_1M`). The full report is written to `evaluation-report.json`.
 
-It reports, per the brief: accuracy for `supplier_name`, `invoice_number`, `invoice_date`,
-`currency`, `total`, `tax_amount`, `line_items` (a line item counts only if every field
-matches) and `status`; rejection-cause accuracy; token usage; and estimated cost (pricing is
-overridable with `EVAL_INPUT_PRICE_PER_1M` / `EVAL_OUTPUT_PRICE_PER_1M`). Numbers are compared
-numerically, never as strings. A full report is written to `evaluation-report.json`.
+## CI
+
+`.github/workflows/ci.yml` runs lint, build, unit, integration and E2E tests on Node 24.
+Integration/E2E use Testcontainers, which works on the hosted runner's Docker.
 
 ## Layout
 
 ```
 src/
-  domain/         provider-agnostic contracts, validation, business rules
-  invoices/       HTTP API, orchestration, persistence
-  ai/             provider abstraction, prompts, normalization
-  evaluation/     dataset loading, accuracy + cost reporting
+  domain/         provider-agnostic contracts, normalization, business rules, errors
+  ai/             provider abstraction (DeepSeek/OpenAI), prompts, parser, pipeline
+  invoices/       HTTP API, orchestration, Drizzle schema + repository, hashing
+  evaluation/     dataset loading, metrics, cost, runner, CLI
+  db/             migration runner (used by the Docker entrypoint)
+drizzle/          SQL migrations
+test/             unit, integration, e2e, helpers
 ```
 
-## Trade-offs (current)
+## Trade-offs / assumptions
 
-- **No retry / back-off yet.** Provider failures are classified and surfaced as technical
-  failures; retry with exponential back-off + jitter is deferred.
-- **Plain-text input only** (matches the supplied samples). No PDF/image OCR in this scope.
-- **Requires PostgreSQL 13+** (built-in `gen_random_uuid()`); tests use a recent Postgres image.
-- **NestJS 11 (CommonJS)**, pinned deliberately: NestJS 12 ships ESM-only packages, which the
-  Jest (CJS) test runner cannot load. Node runs either, but the spec mandates Jest.
-- **Idempotency** keys on `(input_hash, model, prompt_version)` for *completed* outcomes
-  (accepted/rejected). The unique index is partial (`status <> 'failed'`), so technical
-  failures are recorded for observability but never block reprocessing the same input.
+- **No retry / back-off yet.** Provider failures are classified (with a `retryable` flag) and
+  surfaced as technical failures; exponential back-off + jitter is deferred. One controlled
+  *correction* attempt is still made for malformed output.
+- **Plain-text input only** (matches the supplied samples). No PDF/image OCR in scope.
+- **DeepSeek uses JSON mode**, not native JSON-schema outputs; the schema travels in the prompt
+  and is enforced by Zod (+ the correction attempt).
+- **NestJS 11 (CommonJS)** pinned deliberately: NestJS 12 ships ESM-only packages that the
+  Jest (CJS) runner cannot load, and the spec mandates Jest.
+- **Requires PostgreSQL 13+** (built-in `gen_random_uuid()`); tests use PostgreSQL 16.
+- **Idempotency is scoped to completed outcomes**; failures are recorded but never reused.
