@@ -1,0 +1,309 @@
+{
+  "info": {
+    "_postman_id": "b1f4c2a8-3d5e-4a7b-9c10-2e6f8a4b7c93",
+    "name": "Cognivra Invoice Intake",
+    "description": "Executable checks for the Invoice Intake API. Prerequisites: the app is running (docker compose up, or npm run start:dev with Postgres) and the AI provider key is configured. Run the \"Invoices\" folder in order: the first request stores invoiceId in a collection variable used by later requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Invoices",
+      "description": "Run in order (top to bottom).",
+      "item": [
+        {
+          "name": "Create invoice (accepted)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"has an invoice result\", () => {",
+                  "  pm.expect(body).to.have.property(\"idempotent\");",
+                  "  pm.expect(body).to.have.property(\"invoice\");",
+                  "});",
+                  "pm.test(\"invoice is accepted\", () => pm.expect(body.invoice.status).to.eql(\"accepted\"));",
+                  "pm.test(\"currency is SAR\", () => pm.expect(body.invoice.currency).to.eql(\"SAR\"));",
+                  "pm.test(\"total is 1842.30\", () => pm.expect(Number(body.invoice.total)).to.eql(1842.3));",
+                  "pm.test(\"has three line items\", () => pm.expect(body.invoice.lineItems).to.have.lengthOf(3));",
+                  "pm.test(\"id is a uuid\", () => pm.expect(body.invoice.id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i));",
+                  "pm.test(\"input hash is sha-256 hex\", () => pm.expect(body.invoice.inputHash).to.match(/^[0-9a-f]{64}$/i));",
+                  "pm.collectionVariables.set(\"invoiceId\", body.invoice.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"text\":\"Example Stationery Co.\\nTAX INVOICE\\n\\nInvoice No: INV-2026-0142\\nInvoice Date: 2026-10-05\\nBill To: Demo Client Ltd\\nCurrency: SAR\\n\\nDescription                                  Qty    Unit Price        Amount\\n----------------------------------------------------------------------------\\nA4 copy paper, box of 5 reams                 12         89.00      1,068.00\\nBlue ballpoint pens, pack of 50                4         37.50        150.00\\nDesk organiser                                 6         64.00        384.00\\n----------------------------------------------------------------------------\\n                                                      Subtotal      1,602.00\\n                                                       VAT 15%        240.30\\n                                                     TOTAL DUE      1,842.30\\n\\nPayment terms: 30 days.\\n\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create invoice again (idempotent)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"is an idempotent replay\", () => pm.expect(body.idempotent).to.eql(true));",
+                  "pm.test(\"reuses the same invoice id\", () =>",
+                  "  pm.expect(body.invoice.id).to.eql(pm.collectionVariables.get(\"invoiceId\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"text\":\"Example Stationery Co.\\nTAX INVOICE\\n\\nInvoice No: INV-2026-0142\\nInvoice Date: 2026-10-05\\nBill To: Demo Client Ltd\\nCurrency: SAR\\n\\nDescription                                  Qty    Unit Price        Amount\\n----------------------------------------------------------------------------\\nA4 copy paper, box of 5 reams                 12         89.00      1,068.00\\nBlue ballpoint pens, pack of 50                4         37.50        150.00\\nDesk organiser                                 6         64.00        384.00\\n----------------------------------------------------------------------------\\n                                                      Subtotal      1,602.00\\n                                                       VAT 15%        240.30\\n                                                     TOTAL DUE      1,842.30\\n\\nPayment terms: 30 days.\\n\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create invoice (rejected - arithmetic)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"invoice is rejected\", () => pm.expect(body.invoice.status).to.eql(\"rejected\"));",
+                  "pm.test(\"cause is arithmetic_mismatch\", () =>",
+                  "  pm.expect(body.invoice.rejectionCause).to.eql(\"arithmetic_mismatch\"));",
+                  "pm.test(\"carries a rejection reason\", () =>",
+                  "  pm.expect(body.invoice.rejectionReason).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"keeps the stated total\", () => pm.expect(Number(body.invoice.total)).to.eql(4539));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"text\":\"Sample Print Works\\nTAX INVOICE\\n\\nInvoice No: PW-00731\\nInvoice Date: 2026-10-21\\nBill To: Demo Client Ltd\\nCurrency: SAR\\n\\nDescription                                  Qty    Unit Price        Amount\\n----------------------------------------------------------------------------\\nBrochure printing, 1,000 copies                2      1,450.00      2,900.00\\nRoll-up banner                                 3        320.00        960.00\\n----------------------------------------------------------------------------\\n                                                      Subtotal      3,860.00\\n                                                       VAT 15%        579.00\\n                                                     TOTAL DUE      4,539.00\\n\\nPayment terms: 30 days.\\n\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get invoice by id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"returns the requested invoice\", () =>",
+                  "  pm.expect(body.id).to.eql(pm.collectionVariables.get(\"invoiceId\")));",
+                  "pm.test(\"invoice is accepted\", () => pm.expect(body.status).to.eql(\"accepted\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{invoiceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{invoiceId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get unknown invoice (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"error category is request\", () => pm.expect(body.error.category).to.eql(\"request\"));",
+                  "pm.test(\"error code is not_found\", () => pm.expect(body.error.code).to.eql(\"not_found\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/00000000-0000-4000-8000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "00000000-0000-4000-8000-000000000000"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get malformed id (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"error code is not_found\", () => pm.expect(body.error.code).to.eql(\"not_found\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/not-a-uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "not-a-uuid"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create invoice with invalid payload (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"error category is request\", () => pm.expect(body.error.category).to.eql(\"request\"));",
+                  "pm.test(\"error code is invalid_request\", () => pm.expect(body.error.code).to.eql(\"invalid_request\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"text\":\"\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "invoiceId",
+      "value": ""
+    }
+  ]
+}

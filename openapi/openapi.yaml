@@ -1,0 +1,356 @@
+openapi: 3.0.3
+info:
+  title: Cognivra Invoice Intake API
+  version: 0.1.0
+  description: |
+    AI-native invoice intake. An LLM extracts fields from plain-text invoices; deterministic
+    application code validates and decides.
+
+    - A business rejection is a normal result: HTTP 201 with `status: "rejected"` and a
+      `rejectionCause`.
+    - A technical failure is an error: 4xx/5xx with a classified `error` body
+      (`request` | `provider` | `extraction` | `persistence` | `internal`).
+    - Numeric fields are returned as canonical decimal strings (PostgreSQL NUMERIC), e.g. "1842.30".
+    - Submitting identical text reuses a completed result for the same
+      `(input_hash, model, prompt_version)`; the response then has `idempotent: true`.
+servers:
+  - url: http://localhost:3000
+    description: Local (npm start)
+  - url: http://localhost:3000
+    description: Docker Compose
+tags:
+  - name: Invoices
+    description: Submit and retrieve invoices.
+paths:
+  /invoices:
+    post:
+      tags: [Invoices]
+      summary: Submit an invoice for extraction and validation
+      operationId: createInvoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInvoiceRequest'
+            examples:
+              accepted:
+                summary: Consistent invoice (accepted)
+                value:
+                  text: |
+                    Example Stationery Co.
+                    TAX INVOICE
+
+                    Invoice No: INV-2026-0142
+                    Invoice Date: 2026-10-05
+                    Bill To: Demo Client Ltd
+                    Currency: SAR
+
+                    A4 copy paper, box of 5 reams | 12 | 89.00 | 1,068.00
+                    Blue ballpoint pens, pack of 50 | 4 | 37.50 | 150.00
+                    Desk organiser | 6 | 64.00 | 384.00
+
+                    Subtotal 1,602.00
+                    VAT 15% 240.30
+                    TOTAL DUE 1,842.30
+              rejected:
+                summary: Line items plus tax do not equal the total (rejected)
+                value:
+                  text: |
+                    Sample Print Works
+                    TAX INVOICE
+
+                    Invoice No: PW-00731
+                    Invoice Date: 2026-10-21
+                    Currency: SAR
+
+                    Brochure printing, 1,000 copies | 2 | 1,450.00 | 2,900.00
+                    Roll-up banner | 3 | 320.00 | 960.00
+
+                    Subtotal 3,860.00
+                    VAT 15% 579.00
+                    TOTAL DUE 4,539.00
+      responses:
+        '201':
+          description: Invoice processed. Business rejections are returned here too.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessInvoiceResponse'
+              examples:
+                accepted:
+                  value:
+                    idempotent: false
+                    invoice:
+                      id: 3f0c2b7e-9a4d-4f6e-8b1a-2c9d0e5f6a7b
+                      status: accepted
+                      rejectionReason: null
+                      rejectionCause: null
+                      failureCode: null
+                      supplierName: Example Stationery Co.
+                      invoiceNumber: INV-2026-0142
+                      invoiceDate: '2026-10-05'
+                      currency: SAR
+                      total: '1842.30'
+                      taxAmount: '240.30'
+                      lineItems:
+                        - description: A4 copy paper, box of 5 reams
+                          quantity: '12'
+                          unitPrice: '89.00'
+                          amount: '1068.00'
+                      model: deepseek-v4-flash
+                      promptVersion: extraction-v1
+                      inputHash: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+                      createdAt: '2026-12-04T09:00:00.000Z'
+                rejected:
+                  value:
+                    idempotent: false
+                    invoice:
+                      id: 7a1d4c2e-5b3f-4a8c-9d0e-1f2a3b4c5d6e
+                      status: rejected
+                      rejectionReason: Line items plus tax do not add up to the stated total.
+                      rejectionCause: arithmetic_mismatch
+                      failureCode: null
+                      supplierName: Sample Print Works
+                      invoiceNumber: PW-00731
+                      invoiceDate: '2026-10-21'
+                      currency: SAR
+                      total: '4539.00'
+                      taxAmount: '579.00'
+                      lineItems:
+                        - description: Brochure printing, 1,000 copies
+                          quantity: '2'
+                          unitPrice: '1450.00'
+                          amount: '2900.00'
+                        - description: Roll-up banner
+                          quantity: '3'
+                          unitPrice: '320.00'
+                          amount: '960.00'
+                      model: deepseek-v4-flash
+                      promptVersion: extraction-v1
+                      inputHash: 0b1e2d3c4a5f67890abcdef1234567890abcdef1234567890abcdef1234567890
+                      createdAt: '2026-12-04T09:00:00.000Z'
+        '400':
+          description: Invalid request payload (bad JSON, missing/empty/oversized `text`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  category: request
+                  code: invalid_request
+                  message: 'Invalid request payload (text: text must not be empty)'
+        '422':
+          description: Extraction failed (empty, malformed, or schema-mismatched model output).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  category: extraction
+                  code: schema_mismatch
+                  message: Model output does not match the expected schema
+        '500':
+          description: Persistence or unexpected failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  category: persistence
+                  code: persistence_error
+                  message: Failed to persist invoice
+        '502':
+          description: Provider failure (network, timeout, rate limit, auth, outage).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  category: provider
+                  code: provider_unavailable
+                  message: Provider is unavailable
+                  retryable: true
+  /invoices/{id}:
+    get:
+      tags: [Invoices]
+      summary: Retrieve a stored invoice by id
+      operationId: getInvoice
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Invoice UUID.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The stored invoice.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceResult'
+        '404':
+          description: No invoice with this id (or a malformed id).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  category: request
+                  code: not_found
+                  message: Invoice not found
+components:
+  schemas:
+    CreateInvoiceRequest:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 20000
+          description: Plain-text invoice content.
+    InvoiceStatus:
+      type: string
+      enum: [accepted, rejected, failed]
+      description: accepted/rejected are business outcomes; failed is a technical failure.
+    RejectionCause:
+      type: string
+      description: Stable rejection cause (wording of `rejectionReason` may vary).
+      enum:
+        - missing_supplier_name
+        - missing_invoice_number
+        - missing_invoice_date
+        - invalid_date
+        - missing_currency
+        - invalid_currency
+        - missing_total
+        - arithmetic_mismatch
+    LineItem:
+      type: object
+      required: [description, quantity, unitPrice, amount]
+      properties:
+        description:
+          type: string
+          nullable: true
+        quantity:
+          type: string
+          nullable: true
+          description: Canonical decimal string.
+        unitPrice:
+          type: string
+          nullable: true
+          description: Canonical decimal string.
+        amount:
+          type: string
+          nullable: true
+          description: Canonical decimal string.
+    InvoiceResult:
+      type: object
+      required:
+        - id
+        - status
+        - rejectionReason
+        - rejectionCause
+        - failureCode
+        - supplierName
+        - invoiceNumber
+        - invoiceDate
+        - currency
+        - total
+        - taxAmount
+        - lineItems
+        - model
+        - promptVersion
+        - inputHash
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/InvoiceStatus'
+        rejectionReason:
+          type: string
+          nullable: true
+        rejectionCause:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/RejectionCause'
+        failureCode:
+          type: string
+          nullable: true
+        supplierName:
+          type: string
+          nullable: true
+        invoiceNumber:
+          type: string
+          nullable: true
+        invoiceDate:
+          type: string
+          format: date
+          nullable: true
+          description: ISO date, or null when the written date was invalid/absent.
+        currency:
+          type: string
+          nullable: true
+          description: ISO 4217 code.
+        total:
+          type: string
+          nullable: true
+          description: Decimal string.
+        taxAmount:
+          type: string
+          nullable: true
+          description: Decimal string.
+        lineItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/LineItem'
+        model:
+          type: string
+        promptVersion:
+          type: string
+        inputHash:
+          type: string
+          description: SHA-256 hex of the original input.
+        createdAt:
+          type: string
+          format: date-time
+    ProcessInvoiceResponse:
+      type: object
+      required: [idempotent, invoice]
+      properties:
+        idempotent:
+          type: boolean
+          description: True when an existing completed result was returned.
+        invoice:
+          $ref: '#/components/schemas/InvoiceResult'
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [category, code, message]
+          properties:
+            category:
+              type: string
+              enum: [request, provider, extraction, persistence, internal]
+            code:
+              type: string
+              description: Machine-readable error code, e.g. invalid_request, not_found,
+                provider_unavailable, malformed_json, schema_mismatch.
+            message:
+              type: string
+            retryable:
+              type: boolean
+              description: Present for provider errors; true for transient failures.

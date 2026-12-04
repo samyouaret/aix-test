@@ -33,7 +33,8 @@ cp .env.example .env        # set DEEPSEEK_API_KEY
 docker compose up --build
 ```
 
-`app` waits for Postgres, applies migrations, then serves on `:3000`.
+`app` waits for Postgres, applies migrations, then serves on `:3000` (override the host port
+with `APP_PORT=3010 docker compose up`).
 
 ### Local
 
@@ -57,6 +58,20 @@ npm run start:dev           # or: docker compose up db, then run the app locally
 Errors use a classified body: `{ error: { category, code, message, retryable? } }`
 (categories: `request`, `provider`, `extraction`, `persistence`). Business rejections are
 **not** errors — they return a normal result with `status: "rejected"`.
+
+## OpenAPI & Postman
+
+- [`openapi/openapi.yaml`](openapi/openapi.yaml) — OpenAPI 3.0.3 spec (import into Swagger
+  Editor, Insomnia, Postman, etc.).
+- [`postman/`](postman/) — a collection with 27 executable checks plus an environment. Run the
+  **Invoices** folder in order, or headless:
+
+  ```bash
+  docker compose up --build -d
+  npx newman run "postman/Cognivra Invoice Intake.postman_collection.json" \
+    -e "postman/Cognivra Invoice Intake.postman_environment.json"
+  docker compose down -v
+  ```
 
 ## AI providers
 
