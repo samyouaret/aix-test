@@ -39,3 +39,4 @@ src/
 - **No retry / back-off yet.** Provider failures are classified and surfaced as technical
   failures; retry with exponential back-off + jitter is deferred.
 - **Plain-text input only** (matches the supplied samples). No PDF/image OCR in this scope.
+- **Requires PostgreSQL 13+** (built-in `gen_random_uuid()`); tests use a recent Postgres image.
