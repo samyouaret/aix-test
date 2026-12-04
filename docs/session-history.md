@@ -1,10 +1,11 @@
-# Session history — Invoice Intake Service
+# Session history — Invoice Intake Service (Deepseek v4 flash)
 
-A chronological log of the working session with Claude Code. Each entry records the user's
-prompt and the instructions/decisions that followed. Tool-by-tool actions, code bodies, and the
-unrelated `/code-review` of the `obsidian-notes` vault are omitted.
+A chronological log of the AI-native interview project, from the original implementation
+session with Claude Code through the follow-up review and benchmark with Codex. The entries
+record the interviewer's prompts, the decisions they made, and the results used to verify the
+work.
 
-The original plan is preserved in [`plan.md`](plan.md).
+The project requirements and original plan are available alongside this log. [spec.md](../spec.md) · [plan.md](plan.md)
 
 ---
 
@@ -116,7 +117,7 @@ instructions."*
 
 ---
 
-## Outcome summary
+### Initial implementation outcome
 
 - **8 milestones** committed, plus the DeepSeek provider, OpenAPI/Postman, NestJS refactor, CI
   eval job, and the fix round.
@@ -125,3 +126,65 @@ instructions."*
 - **Key trade-offs:** no provider retry/back-off (deferred); DeepSeek uses JSON mode rather than
   native JSON-schema output; plain-text input only; NestJS 11 pinned for Jest; idempotency scoped
   to completed outcomes.
+
+## 10. Code review and scope correction (GPT sol)
+
+**Prompts** — Review the whole repository and check the invoice business rules carefully.
+Fix the required issues. Remove concurrent submission handling and the complex transactions.
+Commit only the changes made in this session.
+
+- Used the spec and supplied invoices to check required fields, dates, exact totals, and
+  rejection causes. Fixture-derived inputs matched all ten expected decisions and causes.
+- Reproduced silent number changes, an accepted total that no longer reconciled after
+  PostgreSQL rounded it, and a persistence error that exposed invoice text. Also found gaps in
+  completion classification, correction-attempt token reporting, and rejection-cause scoring.
+- Fixed those paths and bumped the prompt to `extraction-v3`. After the user narrowed the
+  scope, removed the proposed request coordination and retained the transaction that saves
+  an invoice and its line items together. Sequential replays use the completed-result lookup.
+- Verified build, lint, and 123 tests (107 unit, 5 integration, and 11 HTTP end-to-end).
+  Committed the review changes as `f98d413`.
+
+## 11. Reproducible Docker setup
+
+**Prompts** — Explain how Docker Compose consumes environment variables. Use `.env` as the
+single configuration file so reviewers can reproduce a run and switch models by editing it.
+Make OpenAI the default provider in local runs, Compose, and CI.
+
+- Chose fixed host port `3000`. Compose loads `.env` directly for the API and evaluation
+  services. The API builds from the Dockerfile's `runtime` stage and the evaluation command
+  uses the `eval` stage.
+- Verified that shell exports did not override the file's model values, that a missing
+  `.env` produced a clear error, and that the API and evaluation containers picked up a
+  switch to DeepSeek. The smoke test used placeholder credentials.
+
+## 12. Model benchmark and CI default
+
+**Prompts** — Investigate GPT-4o mini's 7/10 invoice-number and 9/10 status scores. Benchmark
+a second model with the prompt fixed. Make GPT-6 Luna the default model for CI evaluation.
+
+- Ran three live passes per model over the same ten invoices using prompt
+  `extraction-v3` and the same extraction schema and scoring rules.
+
+| Model | Invoice number | Status | Rejection causes | Mean time per 10 invoices | Estimated total cost |
+|---|---:|---:|---:|---:|---:|
+| `gpt-4o-mini-2024-07-18` | 21/30 | 27/30 | 9/9 | 24.6 s | $0.00500 |
+| `gpt-6-luna` | 30/30 | 30/30 | 9/9 | 19.3 s | $0.00432 |
+
+- GPT-4o mini missed the invoice numbers on `invoice_02`, `invoice_03`, and `invoice_08` in
+  every pass. It incorrectly rejected `invoice_02` each time. Both models matched all other
+  extraction fields and correctly rejected `invoice_09` for its missing number.
+- GPT-6 Luna became the model in the environment template and the CI evaluation default.
+  CI supports a repository-level `OPENAI_MODEL` override and uses the published Luna rates
+  for cost estimates. Build, lint, and 109 unit tests passed. The CI model selection was
+  verified locally.
+
+## 13. Interview handoff
+
+**Prompt** — Add this session to the project history. Give reviewers the spec, plan, and history
+in reading order, put evaluation immediately after environment setup, and explain the
+architecture in direct words.
+
+- Updated the README so a reviewer can configure a key, run the evaluation, start the API,
+  and see how the model, invoice rules, database, and evaluator work together.
+- Verified the document links and ran the Docker evaluation with a local stub. It printed
+  the score table and saved a ten-invoice JSON report on the host.
