@@ -61,9 +61,24 @@ export type InvoiceStatus = 'accepted' | 'rejected';
 /** Persisted outcome: a business decision, or a technical failure. */
 export type InvoiceOutcome = InvoiceStatus | 'failed';
 
+/**
+ * Stable rejection causes. The human-readable wording may change, but these codes are what
+ * evaluation compares, so a rejection's *cause* stays identifiable.
+ */
+export type RejectionCause =
+  | 'missing_supplier_name'
+  | 'missing_invoice_number'
+  | 'missing_invoice_date'
+  | 'invalid_date'
+  | 'missing_currency'
+  | 'invalid_currency'
+  | 'missing_total'
+  | 'arithmetic_mismatch';
+
 /** Result of applying deterministic business rules to a normalized extraction. */
 export interface BusinessDecision {
   status: InvoiceStatus;
+  cause: RejectionCause | null;
   rejectionReason: string | null;
 }
 

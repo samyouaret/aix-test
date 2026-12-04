@@ -28,14 +28,14 @@ export class OpenAiProvider implements AiProvider {
     this.client = new OpenAI({ apiKey });
   }
 
-  async extract({ input }: ExtractionRequest): Promise<ExtractionResponse> {
+  async extract(request: ExtractionRequest): Promise<ExtractionResponse> {
     let completion: OpenAI.Chat.ChatCompletion;
     try {
       completion = await this.client.chat.completions.create({
         model: this.model,
         messages: [
           { role: 'system', content: EXTRACTION_SYSTEM_PROMPT },
-          { role: 'user', content: buildUserPrompt(input) },
+          { role: 'user', content: buildUserPrompt(request.input, request.correction) },
         ],
         response_format: {
           type: 'json_schema',

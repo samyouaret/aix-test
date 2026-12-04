@@ -20,8 +20,13 @@ Rules:
 - Never infer, invent, or correct a value. If it is not written, it is null.
 - Return only the schema fields.`;
 
-export function buildUserPrompt(input: string): string {
-  return `Extract the invoice fields from the document between the markers.\n\n<<<INVOICE\n${input}\nINVOICE>>>`;
+export function buildUserPrompt(
+  input: string,
+  correction?: { previousOutput: string; issue: string },
+): string {
+  const base = `Extract the invoice fields from the document between the markers.\n\n<<<INVOICE\n${input}\nINVOICE>>>`;
+  if (!correction) return base;
+  return `${base}\n\nYour previous output was invalid: ${correction.issue}\nReturn corrected JSON that matches the schema and keeps values exactly as written. Previous output:\n${correction.previousOutput}`;
 }
 
 /** JSON schema for OpenAI structured output (strict). */

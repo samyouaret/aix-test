@@ -4,6 +4,11 @@ export const AI_PROVIDER = Symbol('AI_PROVIDER');
 export interface ExtractionRequest {
   /** The invoice document text to extract from. */
   input: string;
+  /**
+   * Present on the single correction attempt after an invalid output: the previous raw output
+   * and the problem, so the provider can ask the model to repair it.
+   */
+  correction?: { previousOutput: string; issue: string };
 }
 
 export interface TokenUsage {
